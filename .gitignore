@@ -1,0 +1,28 @@
+# Data (too large / provided externally, do not commit)
+data/*.json
+data/*.csv
+data/*.txt
+!data/.gitkeep
+
+# Model checkpoints / embeddings (store externally, link in README)
+checkpoints/
+*.pt
+*.bin
+*.faiss
+*.npy
+*.npz
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+venv/
+.venv/
+
+# Env / secrets
+.env
+*.key
+
+# OS
+.DS_Store
+Thumbs.db

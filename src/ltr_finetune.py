@@ -1,0 +1,73 @@
+"""Fine-tune a cross-encoder reranker with a learning-to-rank objective.
+
+Candidate generation (BM25) proposes N candidates per training instance;
+the true product is the positive, the rest are hard negatives (lexically
+similar but wrong -- exactly the confusions Recall@10 cares about). The
+cross-encoder is trained pointwise (BCE over query-product relevance) on
+these pairs, which in aggregate learns to rank the positive above the
+hard negatives -- the standard pairwise/listwise-adjacent LTR setup for
+reranking when only query-level relevance labels (not graded relevance)
+are available.
+"""
+import argparse
+import random
+
+from sentence_transformers import InputExample
+from sentence_transformers.cross_encoder import CrossEncoder
+from torch.utils.data import DataLoader
+from tqdm import tqdm
+
+from bm25_baseline import build_index, tokenize
+from config import CKPT_DIR, SEED, set_seed
+from data_utils import load_catalog, load_train_gold
+
+DEFAULT_BASE_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+N_CANDIDATES = 20
+N_NEGATIVES = 4
+
+
+def build_training_examples(train_path: str, n_candidates: int = N_CANDIDATES, n_negatives: int = N_NEGATIVES):
+    catalog = load_catalog()
+    instances = load_train_gold(train_path)
+    bm25, item_ids = build_index()
+    rng = random.Random(SEED)
+
+    examples = []
+    for inst in tqdm(instances, desc="Mining hard negatives"):
+        query_text = inst.to_text()
+        scores = bm25.get_scores(tokenize(query_text))
+        top_idx = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:n_candidates]
+        candidate_ids = [item_ids[i] for i in top_idx]
+
+        pos_text = catalog[inst.item_id].to_text()
+        examples.append(InputExample(texts=[query_text, pos_text], label=1.0))
+
+        negatives = [cid for cid in candidate_ids if cid != inst.item_id]
+        rng.shuffle(negatives)
+        for neg_id in negatives[:n_negatives]:
+            neg_text = catalog[neg_id].to_text()
+            examples.append(InputExample(texts=[query_text, neg_text], label=0.0))
+    return examples
+
+
+def main():
+    set_seed()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--train", required=True, help="train_split.json (or full train_gold.json)")
+    ap.add_argument("--base-model", default=DEFAULT_BASE_MODEL)
+    ap.add_argument("--epochs", type=int, default=1)
+    ap.add_argument("--batch-size", type=int, default=16)
+    ap.add_argument("--out", default=f"{CKPT_DIR}/ltr_cross_encoder")
+    args = ap.parse_args()
+
+    examples = build_training_examples(args.train)
+    print(f"built {len(examples)} training pairs")
+
+    model = CrossEncoder(args.base_model, num_labels=1)
+    loader = DataLoader(examples, shuffle=True, batch_size=args.batch_size)
+    model.fit(train_dataloader=loader, epochs=args.epochs, warmup_steps=100, output_path=args.out)
+    print(f"saved fine-tuned reranker -> {args.out}")
+
+
+if __name__ == "__main__":
+    main()
