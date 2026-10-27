@@ -66,6 +66,10 @@ def main():
     model = CrossEncoder(args.base_model, num_labels=1, max_length=CROSS_ENCODER_MAX_LENGTH)
     loader = DataLoader(examples, shuffle=True, batch_size=args.batch_size)
     model.fit(train_dataloader=loader, epochs=args.epochs, warmup_steps=100, output_path=args.out)
+    # CrossEncoder.fit's SaveModelCallback only saves on_evaluate with an
+    # evaluator + save_best_model=True (unlike SentenceTransformer.fit, it
+    # does NOT save after training otherwise) -- save explicitly.
+    model.save(args.out)
     print(f"saved fine-tuned reranker -> {args.out}")
 
 
