@@ -2,7 +2,7 @@ numpy
 pandas
 tqdm
 scikit-learn
-rank_bm25
+bm25s
 torch
 sentence-transformers
 faiss-cpu

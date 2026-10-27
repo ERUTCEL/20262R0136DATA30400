@@ -17,7 +17,7 @@ from sentence_transformers.cross_encoder import CrossEncoder
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from bm25_baseline import build_index, tokenize
+from bm25_baseline import build_index, rank_instances
 from config import CKPT_DIR, SEED, set_seed
 from data_utils import load_catalog, load_train_gold
 
@@ -32,12 +32,12 @@ def build_training_examples(train_path: str, n_candidates: int = N_CANDIDATES, n
     bm25, item_ids = build_index()
     rng = random.Random(SEED)
 
+    candidates_by_query = rank_instances(bm25, item_ids, instances, k=n_candidates)
+
     examples = []
     for inst in tqdm(instances, desc="Mining hard negatives"):
         query_text = inst.to_text()
-        scores = bm25.get_scores(tokenize(query_text))
-        top_idx = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:n_candidates]
-        candidate_ids = [item_ids[i] for i in top_idx]
+        candidate_ids = candidates_by_query[inst.query_id]
 
         pos_text = catalog[inst.item_id].to_text()
         examples.append(InputExample(texts=[query_text, pos_text], label=1.0))

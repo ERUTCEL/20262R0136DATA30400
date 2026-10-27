@@ -18,7 +18,7 @@ import json
 from sentence_transformers.cross_encoder import CrossEncoder
 from tqdm import tqdm
 
-from bm25_baseline import build_index, tokenize
+from bm25_baseline import build_index, rank_instances
 from config import CKPT_DIR, STUDENT_ID, SUB_DIR, TOP_K, set_seed
 from data_utils import load_catalog, load_test_queries, load_train_gold
 
@@ -37,12 +37,12 @@ def run(instances, reranker_path: str, n_candidates: int = N_CANDIDATES):
     bm25, item_ids = build_index()
     reranker = CrossEncoder(reranker_path)
 
+    candidates_by_query = rank_instances(bm25, item_ids, instances, k=n_candidates)
+
     predictions = {}
     for inst in tqdm(instances, desc="Rerank predicting"):
         query_text = inst.to_text()
-        scores = bm25.get_scores(tokenize(query_text))
-        top_idx = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:n_candidates]
-        candidate_ids = [item_ids[i] for i in top_idx]
+        candidate_ids = candidates_by_query[inst.query_id]
         predictions[inst.query_id] = rerank(reranker, query_text, candidate_ids, catalog)
     return predictions
 
