@@ -18,12 +18,12 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from bm25_baseline import build_index, rank_instances
-from config import CKPT_DIR, SEED, set_seed
+from config import CKPT_DIR, CROSS_ENCODER_MAX_LENGTH, SEED, set_seed
 from data_utils import load_catalog, load_train_gold
 
 DEFAULT_BASE_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 N_CANDIDATES = 20
-N_NEGATIVES = 4
+N_NEGATIVES = 2
 
 
 def build_training_examples(train_path: str, n_candidates: int = N_CANDIDATES, n_negatives: int = N_NEGATIVES):
@@ -56,14 +56,14 @@ def main():
     ap.add_argument("--train", required=True, help="train_split.json (or full train_gold.json)")
     ap.add_argument("--base-model", default=DEFAULT_BASE_MODEL)
     ap.add_argument("--epochs", type=int, default=1)
-    ap.add_argument("--batch-size", type=int, default=16)
+    ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--out", default=f"{CKPT_DIR}/ltr_cross_encoder")
     args = ap.parse_args()
 
     examples = build_training_examples(args.train)
     print(f"built {len(examples)} training pairs")
 
-    model = CrossEncoder(args.base_model, num_labels=1)
+    model = CrossEncoder(args.base_model, num_labels=1, max_length=CROSS_ENCODER_MAX_LENGTH)
     loader = DataLoader(examples, shuffle=True, batch_size=args.batch_size)
     model.fit(train_dataloader=loader, epochs=args.epochs, warmup_steps=100, output_path=args.out)
     print(f"saved fine-tuned reranker -> {args.out}")

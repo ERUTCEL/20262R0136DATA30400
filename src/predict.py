@@ -19,7 +19,7 @@ from sentence_transformers.cross_encoder import CrossEncoder
 from tqdm import tqdm
 
 from bm25_baseline import build_index, rank_instances
-from config import CKPT_DIR, STUDENT_ID, SUB_DIR, TOP_K, set_seed
+from config import CKPT_DIR, CROSS_ENCODER_MAX_LENGTH, STUDENT_ID, SUB_DIR, TOP_K, set_seed
 from data_utils import load_catalog, load_test_queries, load_train_gold
 
 N_CANDIDATES = 50
@@ -35,7 +35,7 @@ def rerank(reranker: CrossEncoder, query_text: str, candidate_ids: list[str], ca
 def run(instances, reranker_path: str, n_candidates: int = N_CANDIDATES):
     catalog = load_catalog()
     bm25, item_ids = build_index()
-    reranker = CrossEncoder(reranker_path)
+    reranker = CrossEncoder(reranker_path, max_length=CROSS_ENCODER_MAX_LENGTH)
 
     candidates_by_query = rank_instances(bm25, item_ids, instances, k=n_candidates)
 

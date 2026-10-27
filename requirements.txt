@@ -6,3 +6,5 @@ bm25s
 torch
 sentence-transformers
 faiss-cpu
+datasets
+accelerate>=1.1.0

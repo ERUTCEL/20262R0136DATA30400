@@ -13,6 +13,7 @@ def set_seed(seed: int = SEED) -> None:
     np.random.seed(seed)
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
+    torch.set_num_threads(os.cpu_count() or 1)
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,5 +30,12 @@ TAXONOMY_PATH = os.path.join(DATA_DIR, "category_taxonomy.txt")
 N_CATALOG = 50_000
 N_TEST = 19_858
 TOP_K = 10
+
+# Queries concatenate 5 reviews (avg ~380 words) and products average ~226
+# words; uncapped, pairs run well past the typical 512-token cross-encoder
+# limit and are prohibitively slow to train/score on CPU. Cap to keep
+# per-pair cost bounded -- still long enough to cover most review/product
+# text.
+CROSS_ENCODER_MAX_LENGTH = 256
 
 STUDENT_ID = os.environ.get("STUDENT_ID", "CHANGE_ME")
