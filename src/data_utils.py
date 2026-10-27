@@ -56,7 +56,13 @@ class ReviewInstance:
 
 def _coerce_reviews(raw) -> list[str]:
     if isinstance(raw, list):
-        return [str(r) for r in raw]
+        out = []
+        for r in raw:
+            if isinstance(r, dict):
+                out.append(str(r.get("text", "")))
+            else:
+                out.append(str(r))
+        return out
     if isinstance(raw, dict):
         return [str(v) for v in raw.values()]
     raise TypeError(f"Unexpected reviews field type: {type(raw)}")
