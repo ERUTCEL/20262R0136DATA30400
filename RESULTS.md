@@ -41,8 +41,8 @@ source of truth, not the terminal scrollback).
 | Method | Status | File |
 |---|---|---|
 | BM25 | done | `checkpoints/test_bm25.json` |
-| Dense retrieval | in progress | `checkpoints/test_dense.json` |
-| BM25 + LTR rerank (final submission) | pending (val rerank running first) | `checkpoints/val_rerank.json` -> then test |
+| Dense retrieval | done | `checkpoints/test_dense.json` |
+| BM25 + LTR rerank (final submission) | pending (val rerank running now) | `checkpoints/val_rerank.json` -> then test |
 
 ## Known infra issues hit so far
 
