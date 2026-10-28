@@ -23,6 +23,9 @@ venv/
 .env
 *.key
 
+# SageMaker upload/download bundles (repackaged data + checkpoints, too large)
+sagemaker/*.zip
+
 # OS
 .DS_Store
 Thumbs.db

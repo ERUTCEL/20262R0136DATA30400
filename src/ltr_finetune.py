@@ -57,15 +57,18 @@ def main():
     ap.add_argument("--base-model", default=DEFAULT_BASE_MODEL)
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--batch-size", type=int, default=32)
+    ap.add_argument("--n-candidates", type=int, default=N_CANDIDATES)
+    ap.add_argument("--n-negatives", type=int, default=N_NEGATIVES)
+    ap.add_argument("--fp16", action="store_true", help="mixed precision (CUDA only)")
     ap.add_argument("--out", default=f"{CKPT_DIR}/ltr_cross_encoder")
     args = ap.parse_args()
 
-    examples = build_training_examples(args.train)
+    examples = build_training_examples(args.train, n_candidates=args.n_candidates, n_negatives=args.n_negatives)
     print(f"built {len(examples)} training pairs")
 
     model = CrossEncoder(args.base_model, num_labels=1, max_length=CROSS_ENCODER_MAX_LENGTH)
     loader = DataLoader(examples, shuffle=True, batch_size=args.batch_size)
-    model.fit(train_dataloader=loader, epochs=args.epochs, warmup_steps=100, output_path=args.out)
+    model.fit(train_dataloader=loader, epochs=args.epochs, warmup_steps=100, output_path=args.out, use_amp=args.fp16)
     # CrossEncoder.fit's SaveModelCallback only saves on_evaluate with an
     # evaluator + save_best_model=True (unlike SentenceTransformer.fit, it
     # does NOT save after training otherwise) -- save explicitly.
