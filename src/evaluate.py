@@ -24,10 +24,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--predictions", required=True, help="JSON: {query_id: [item_id, ...]}")
     ap.add_argument("--gold", required=True, help="val_split.json style file with item_id labels")
+    ap.add_argument("--k", type=int, default=10)
     args = ap.parse_args()
 
     preds = load_predictions_json(args.predictions)
     gold_instances = load_train_gold(args.gold)
     gold = {inst.query_id: inst.item_id for inst in gold_instances}
-    score = recall_at_k(preds, gold, k=10)
-    print(f"Recall@10 = {score:.4f} over {len(gold)} instances")
+    score = recall_at_k(preds, gold, k=args.k)
+    print(f"Recall@{args.k} = {score:.4f} over {len(gold)} instances")
