@@ -13,7 +13,8 @@ source of truth, not the terminal scrollback).
 | Dummy (random) | - | not run; format sanity-check only |
 | BM25 | **0.1825** | `bm25s`, catalog metadata as corpus, 5 reviews concatenated as query |
 | Dense retrieval | **0.3440** | `sentence-transformers/all-MiniLM-L6-v2`, cosine sim, not fine-tuned on Amazon data |
-| BM25 + LTR cross-encoder rerank | pending | top-50 BM25 candidates -> fine-tuned `cross-encoder/ms-marco-MiniLM-L-6-v2` rerank |
+| BM25 + LTR cross-encoder rerank | **0.2805** | top-50 BM25 candidates -> fine-tuned `cross-encoder/ms-marco-MiniLM-L-6-v2` rerank |
+| BM25 top-50 recall ceiling | 0.3780 | max possible Recall@10 for the rerank row above -- reranker only recovers 0.2805/0.3780 = ~74% of what's reachable given these candidates. Headroom suggests the reranker is undertrained (3000 instances, 1 epoch, 2 negatives), not that BM25 candidates are the bottleneck -- trying more epochs/data next. |
 
 ## LTR fine-tuning run
 
