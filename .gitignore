@@ -23,8 +23,9 @@ venv/
 .env
 *.key
 
-# SageMaker upload/download bundles (repackaged data + checkpoints, too large)
+# SageMaker/Colab upload/download bundles (repackaged data + checkpoints, too large)
 sagemaker/*.zip
+colab/*.zip
 
 # OS
 .DS_Store
