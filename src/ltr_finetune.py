@@ -17,7 +17,7 @@ from sentence_transformers.cross_encoder import CrossEncoder
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from bm25_baseline import build_index, rank_instances
+from candidates import generate_candidates
 from config import CKPT_DIR, CROSS_ENCODER_MAX_LENGTH, SEED, set_seed
 from data_utils import load_catalog, load_train_gold
 
@@ -26,13 +26,17 @@ N_CANDIDATES = 20
 N_NEGATIVES = 2
 
 
-def build_training_examples(train_path: str, n_candidates: int = N_CANDIDATES, n_negatives: int = N_NEGATIVES):
+def build_training_examples(
+    train_path: str,
+    n_candidates: int = N_CANDIDATES,
+    n_negatives: int = N_NEGATIVES,
+    candidate_method: str = "bm25",
+):
     catalog = load_catalog()
     instances = load_train_gold(train_path)
-    bm25, item_ids = build_index()
     rng = random.Random(SEED)
 
-    candidates_by_query = rank_instances(bm25, item_ids, instances, k=n_candidates)
+    candidates_by_query = generate_candidates(candidate_method, instances, k=n_candidates)
 
     examples = []
     for inst in tqdm(instances, desc="Mining hard negatives"):
@@ -59,11 +63,17 @@ def main():
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--n-candidates", type=int, default=N_CANDIDATES)
     ap.add_argument("--n-negatives", type=int, default=N_NEGATIVES)
+    ap.add_argument("--candidate-method", choices=["bm25", "dense"], default="bm25")
     ap.add_argument("--fp16", action="store_true", help="mixed precision (CUDA only)")
     ap.add_argument("--out", default=f"{CKPT_DIR}/ltr_cross_encoder")
     args = ap.parse_args()
 
-    examples = build_training_examples(args.train, n_candidates=args.n_candidates, n_negatives=args.n_negatives)
+    examples = build_training_examples(
+        args.train,
+        n_candidates=args.n_candidates,
+        n_negatives=args.n_negatives,
+        candidate_method=args.candidate_method,
+    )
     print(f"built {len(examples)} training pairs")
 
     model = CrossEncoder(args.base_model, num_labels=1, max_length=CROSS_ENCODER_MAX_LENGTH)

@@ -18,7 +18,7 @@ import json
 from sentence_transformers.cross_encoder import CrossEncoder
 from tqdm import tqdm
 
-from bm25_baseline import build_index, rank_instances
+from candidates import generate_candidates
 from config import CKPT_DIR, CROSS_ENCODER_MAX_LENGTH, STUDENT_ID, SUB_DIR, TOP_K, set_seed
 from data_utils import load_catalog, load_test_queries, load_train_gold
 
@@ -32,12 +32,11 @@ def rerank(reranker: CrossEncoder, query_text: str, candidate_ids: list[str], ca
     return [cid for cid, _ in ranked[:k]]
 
 
-def run(instances, reranker_path: str, n_candidates: int = N_CANDIDATES):
+def run(instances, reranker_path: str, n_candidates: int = N_CANDIDATES, candidate_method: str = "bm25"):
     catalog = load_catalog()
-    bm25, item_ids = build_index()
     reranker = CrossEncoder(reranker_path, max_length=CROSS_ENCODER_MAX_LENGTH)
 
-    candidates_by_query = rank_instances(bm25, item_ids, instances, k=n_candidates)
+    candidates_by_query = generate_candidates(candidate_method, instances, k=n_candidates)
 
     predictions = {}
     for inst in tqdm(instances, desc="Rerank predicting"):
@@ -67,6 +66,8 @@ def main():
     ap.add_argument("--queries", required=True)
     ap.add_argument("--is-test", action="store_true")
     ap.add_argument("--reranker", default=f"{CKPT_DIR}/ltr_cross_encoder")
+    ap.add_argument("--n-candidates", type=int, default=N_CANDIDATES)
+    ap.add_argument("--candidate-method", choices=["bm25", "dense"], default="bm25")
     ap.add_argument("--json-out", default=None)
     ap.add_argument("--csv-out", default=None)
     ap.add_argument("--format", choices=["wide", "long"], default="wide")
@@ -74,7 +75,7 @@ def main():
 
     loader = load_test_queries if args.is_test else load_train_gold
     instances = loader(args.queries)
-    predictions = run(instances, args.reranker)
+    predictions = run(instances, args.reranker, n_candidates=args.n_candidates, candidate_method=args.candidate_method)
 
     if args.json_out:
         with open(args.json_out, "w", encoding="utf-8") as f:
