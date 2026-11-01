@@ -13,37 +13,47 @@ source of truth, not the terminal scrollback).
 | Dummy (random) | - | not run; format sanity-check only |
 | BM25 | **0.1825** | `bm25s`, catalog metadata as corpus, 5 reviews concatenated as query |
 | Dense retrieval | **0.3440** | `sentence-transformers/all-MiniLM-L6-v2`, cosine sim, not fine-tuned on Amazon data |
-| BM25 + LTR cross-encoder rerank | **0.2805** | top-50 BM25 candidates -> fine-tuned `cross-encoder/ms-marco-MiniLM-L-6-v2` rerank |
-| BM25 top-50 recall ceiling | 0.3780 | max possible Recall@10 for the rerank row above -- reranker only recovers 0.2805/0.3780 = ~74% of what's reachable given these candidates. Headroom suggests the reranker is undertrained (3000 instances, 1 epoch, 2 negatives), not that BM25 candidates are the bottleneck -- trying more epochs/data next. |
+| BM25 + LTR cross-encoder rerank (CPU, 3k/1ep/2neg) | 0.2805 | top-50 BM25 candidates -> fine-tuned `cross-encoder/ms-marco-MiniLM-L-6-v2` rerank |
+| BM25 + LTR cross-encoder rerank (GPU, full 18k/2ep/4neg) | **0.2895** | same setup, trained on SageMaker (L4 GPU) with the full train split instead of a 3k subset |
+| BM25 top-50 recall ceiling | 0.3780 | max possible Recall@10 given these BM25 candidates |
+
+6x more training data + more epochs only moved Recall@10 from 0.2805 -> 0.2895 (+0.009), nowhere near the 0.3780 ceiling and still well below dense retrieval's 0.3440. This points at the **candidate generator**, not undertraining, as the bottleneck: BM25's top-50 recall ceiling (0.378) isn't being reached by the reranker, but more importantly dense retrieval alone already beats what BM25+LTR can achieve even at its ceiling-adjacent best case. Worth trying next: rerank over dense-retrieval candidates (or BM25 union dense) instead of pure BM25 candidates -- dense retrieval's own top-k recall ceiling is likely higher than BM25's since it already wins head-to-head at k=10.
 
 ## LTR fine-tuning run
 
 - Base model: `cross-encoder/ms-marco-MiniLM-L-6-v2`
-- Trained on `data/train_subset.json` -- a **deterministic 3,000-instance
-  prefix** of the seeded-shuffle `train_split.json` (18,000 available),
-  not the full train set. CPU-only training measured ~0.57s/example; the
-  full 18k set (~5 examples/instance with 4 negatives) would take an
-  estimated ~14 hours, which isn't practical given repeated session
-  interruptions on this machine. This subsampling choice + the reasoning
-  belongs in the report's "training process" / compute-constraints section.
-- N_CANDIDATES=20 (BM25), N_NEGATIVES=2, max_length=256 tokens (reviews
-  average ~380 words / product text ~226 words, so 256 tokens truncates
-  but keeps cost bounded), batch_size=32, epochs=1.
-- Result: loss 0.81 -> 0.56 over 282 steps (~57 min wall clock).
-- Checkpoint: `checkpoints/ltr_cross_encoder/` (not committed -- gitignored
-  model weights; regenerate via `src/ltr_finetune.py`).
+- **CPU run** (`checkpoints/ltr_cross_encoder_cpu_ep3/`): `data/train_subset.json`,
+  a deterministic 3,000-instance prefix of the seeded-shuffle `train_split.json`
+  (18,000 available). N_CANDIDATES=20, N_NEGATIVES=2, max_length=256 tokens
+  (reviews average ~380 words / product text ~226 words), batch_size=32,
+  1 epoch. CPU-only training measured ~0.57s/example, so the full 18k set
+  would have taken an estimated ~14 hours -- infeasible given repeated
+  session interruptions. Loss 0.81 -> 0.56 over 282 steps (~57 min).
+- **GPU run** (`checkpoints/ltr_cross_encoder/`, current): same base model,
+  trained on a SageMaker notebook (1x NVIDIA L4 24GB) on the **full**
+  `data/train_split.json` (18,000 instances), N_CANDIDATES=30, N_NEGATIVES=4,
+  batch_size=64, 2 epochs, fp16. Val Recall@10 only moved 0.2805 -> 0.2895
+  despite 6x the data -- see the note above the results table; the bottleneck
+  looks like BM25 candidate generation, not training scale.
 - Bug fixed along the way: `CrossEncoder.fit()` in this sentence-transformers
   version does NOT save a checkpoint after training unless you pass an
   `evaluator` + `save_best_model=True` -- added an explicit `model.save()`
   call after `fit()` returns (see git log).
+- Both checkpoints are gitignored (model weights); regenerate via
+  `src/ltr_finetune.py` or re-run the SageMaker/Colab notebooks under
+  `sagemaker/` / `colab/`.
 
 ## Kaggle test-set predictions (19,858 queries)
 
 | Method | Status | File |
 |---|---|---|
 | BM25 | done | `checkpoints/test_bm25.json` |
-| Dense retrieval | done | `checkpoints/test_dense.json` |
-| BM25 + LTR rerank (final submission) | pending (val rerank running now) | `checkpoints/val_rerank.json` -> then test |
+| Dense retrieval | done (**best local Recall@10 so far**) | `checkpoints/test_dense.json` |
+| BM25 + LTR rerank | done, but underperforms dense retrieval locally | `submissions/ltr_rerank_candidate.csv` |
+
+Dense retrieval (0.3440) currently beats BM25+LTR (0.2895) on val, so it's
+the stronger candidate for the actual Kaggle submission unless the
+dense-candidates-for-reranking experiment (below) closes the gap.
 
 ## Known infra issues hit so far
 
@@ -59,10 +69,15 @@ source of truth, not the terminal scrollback).
 
 ## Next steps
 
-1. Rerun val-set reranking (`src/predict.py --queries data/val_split.json`)
-   -> `checkpoints/val_rerank.json`, then `src/evaluate.py` for the third
-   Recall@10 row above.
-2. Rerun dense retrieval on `data/test_queries.json` -> `checkpoints/test_dense.json`.
-3. Once val rerank Recall@10 looks reasonable, run `src/predict.py` on
-   `data/test_queries.json --is-test` to produce the real submission CSV.
-4. Submit to Kaggle, confirm STUDENT_ID / team name, then write up the report.
+1. Decide: submit dense retrieval's predictions as-is (current local best,
+   0.3440), or try reranking **dense-retrieval candidates** (instead of
+   BM25's) with the cross-encoder to see if that closes the gap -- would
+   need a small change to build candidates via `dense_retrieval.py` instead
+   of `bm25_baseline.py` in both `ltr_finetune.py` and `predict.py`.
+2. Whichever method is chosen, produce the real Kaggle submission CSV via
+   `src/predict.py` (or reuse `checkpoints/test_dense.json` reformatted) and
+   submit to Kaggle.
+3. Set `STUDENT_ID` / Kaggle team name from `User_IDs.xlsx` before the final
+   submission filename/team name is locked in.
+4. Write up the 8-page report (results table now has all three required
+   methods + the candidate-generator bottleneck as case-study material).

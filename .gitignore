@@ -4,8 +4,9 @@ data/*.csv
 data/*.txt
 !data/.gitkeep
 
-# Model checkpoints / embeddings (store externally, link in README)
+# Model checkpoints / embeddings / generated submissions (regenerable, too large)
 checkpoints/
+submissions/
 *.pt
 *.bin
 *.faiss
