@@ -14,10 +14,11 @@ source of truth, not the terminal scrollback).
 | BM25 | **0.1825** | `bm25s`, catalog metadata as corpus, 5 reviews concatenated as query |
 | Dense retrieval | **0.3440** | `sentence-transformers/all-MiniLM-L6-v2`, cosine sim, not fine-tuned on Amazon data |
 | BM25 + LTR cross-encoder rerank (CPU, 3k/1ep/2neg) | 0.2805 | top-50 BM25 candidates -> fine-tuned `cross-encoder/ms-marco-MiniLM-L-6-v2` rerank |
-| BM25 + LTR cross-encoder rerank (GPU, full 18k/2ep/4neg) | **0.2895** | same setup, trained on SageMaker (L4 GPU) with the full train split instead of a 3k subset |
+| BM25 + LTR cross-encoder rerank (GPU, full 18k/2ep/4neg) | 0.2895 | same setup, trained on SageMaker (L4 GPU) with the full train split instead of a 3k subset |
 | BM25 top-50 recall ceiling | 0.3780 | max possible Recall@10 given these BM25 candidates |
+| Dense + LTR cross-encoder rerank (CPU, 3k/1ep/2neg) | **0.3565** | top-20 dense-retrieval candidates (instead of BM25) -> same fine-tuning recipe, same 3k-instance scale as the first CPU baseline |
 
-6x more training data + more epochs only moved Recall@10 from 0.2805 -> 0.2895 (+0.009), nowhere near the 0.3780 ceiling and still well below dense retrieval's 0.3440. This points at the **candidate generator**, not undertraining, as the bottleneck: BM25's top-50 recall ceiling (0.378) isn't being reached by the reranker, but more importantly dense retrieval alone already beats what BM25+LTR can achieve even at its ceiling-adjacent best case. Worth trying next: rerank over dense-retrieval candidates (or BM25 union dense) instead of pure BM25 candidates -- dense retrieval's own top-k recall ceiling is likely higher than BM25's since it already wins head-to-head at k=10.
+6x more training data + more epochs only moved Recall@10 from 0.2805 -> 0.2895 (+0.009), nowhere near the 0.3780 ceiling and still well below dense retrieval's 0.3440. This pointed at the **candidate generator**, not undertraining, as the bottleneck. Confirmed: swapping BM25 candidates for dense-retrieval candidates, at the *same* small training scale (3k instances, 1 epoch) that only got 0.2805 with BM25, jumps straight to 0.3565 -- beating both BM25+LTR (even its GPU/full-data run, 0.2895) and dense retrieval alone (0.3440). This is the new local-best method and confirms the hypothesis: BM25 candidate generation was the bottleneck, not the reranker or training scale. Worth trying next: scale this up the same way the BM25 variant was scaled (more training data/epochs on GPU) to see if it pushes further past 0.3565.
 
 ## LTR fine-tuning run
 
@@ -42,18 +43,26 @@ source of truth, not the terminal scrollback).
 - Both checkpoints are gitignored (model weights); regenerate via
   `src/ltr_finetune.py` or re-run the SageMaker/Colab notebooks under
   `sagemaker/` / `colab/`.
+- **Dense-candidate run** (`checkpoints/ltr_cross_encoder_dense/`): same base
+  model and recipe as the CPU run above, but candidates for both hard-negative
+  mining and reranking come from `dense_retrieval.py` instead of
+  `bm25_baseline.py` (`--candidate-method dense`, `N_CANDIDATES=20`, 1 epoch,
+  `data/train_subset.json`, 3,000 instances). Loss 282 steps, ~52:42 wall
+  time, final train_loss=0.7279. Val Recall@10 = **0.3565**, a new local best
+  -- see the table above and the analysis note.
 
 ## Kaggle test-set predictions (19,858 queries)
 
 | Method | Status | File |
 |---|---|---|
 | BM25 | done | `checkpoints/test_bm25.json` |
-| Dense retrieval | done (**best local Recall@10 so far**) | `checkpoints/test_dense.json` |
-| BM25 + LTR rerank | done, but underperforms dense retrieval locally | `submissions/ltr_rerank_candidate.csv` |
+| Dense retrieval | done | `checkpoints/test_dense.json` |
+| BM25 + LTR rerank | done, underperforms dense retrieval locally | `submissions/ltr_rerank_candidate.csv` |
+| Dense + LTR rerank | **not yet generated -- current local best (0.3565), should be the actual submission** | - |
 
-Dense retrieval (0.3440) currently beats BM25+LTR (0.2895) on val, so it's
-the stronger candidate for the actual Kaggle submission unless the
-dense-candidates-for-reranking experiment (below) closes the gap.
+Dense + LTR rerank (0.3565) is now the local-best method, ahead of plain
+dense retrieval (0.3440) and BM25+LTR (0.2895). Next: generate its
+predictions over the real test set and use those for the Kaggle submission.
 
 ## Known infra issues hit so far
 
@@ -69,15 +78,17 @@ dense-candidates-for-reranking experiment (below) closes the gap.
 
 ## Next steps
 
-1. Decide: submit dense retrieval's predictions as-is (current local best,
-   0.3440), or try reranking **dense-retrieval candidates** (instead of
-   BM25's) with the cross-encoder to see if that closes the gap -- would
-   need a small change to build candidates via `dense_retrieval.py` instead
-   of `bm25_baseline.py` in both `ltr_finetune.py` and `predict.py`.
-2. Whichever method is chosen, produce the real Kaggle submission CSV via
-   `src/predict.py` (or reuse `checkpoints/test_dense.json` reformatted) and
-   submit to Kaggle.
-3. Set `STUDENT_ID` / Kaggle team name from `User_IDs.xlsx` before the final
+1. ~~Try reranking dense-retrieval candidates instead of BM25's.~~ Done --
+   0.3565, new local best, confirms BM25 candidate generation was the
+   bottleneck (see analysis above `candidates.py`).
+2. Optionally scale the dense-candidate LTR run up the same way the BM25
+   variant was scaled (more training data / epochs, GPU via SageMaker or
+   Colab) to see if it pushes further past 0.3565.
+3. Generate the real Kaggle test-set predictions with the dense-candidate
+   reranker (`src/predict.py --candidate-method dense --reranker
+   checkpoints/ltr_cross_encoder_dense --is-test ...`) and submit those as
+   the actual Kaggle entry.
+4. Set `STUDENT_ID` / Kaggle team name from `User_IDs.xlsx` before the final
    submission filename/team name is locked in.
-4. Write up the 8-page report (results table now has all three required
-   methods + the candidate-generator bottleneck as case-study material).
+5. Write up the 8-page report (results table now has all required methods +
+   the candidate-generator bottleneck as case-study material).
