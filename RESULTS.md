@@ -17,7 +17,10 @@ source of truth, not the terminal scrollback).
 | BM25 + LTR cross-encoder rerank (GPU, full 18k/2ep/4neg) | 0.2895 | same setup, trained on SageMaker (L4 GPU) with the full train split instead of a 3k subset |
 | BM25 top-50 recall ceiling | 0.3780 | max possible Recall@10 given these BM25 candidates |
 | Dense + LTR cross-encoder rerank (CPU, 3k/1ep/2neg) | 0.3565 | top-20 dense-retrieval candidates (instead of BM25) -> same fine-tuning recipe, same 3k-instance scale as the first CPU baseline |
-| Dense + LTR cross-encoder rerank (GPU, full 18k/2ep/4neg) | **0.3770** | same dense-candidate setup, trained on SageMaker (L4 GPU) with the full train split instead of a 3k subset -- current best |
+| Dense + LTR cross-encoder rerank (GPU, full 18k/2ep/4neg) | 0.3770 | same dense-candidate setup, trained on SageMaker (L4 GPU) with the full train split instead of a 3k subset |
+| Dense, train products excluded (no training) | 0.4310 | every train product is unique and no val product occurs in train_split, so train-labeled products are dropped from candidates |
+| Hybrid RRF(BM25, dense), train products excluded (no training) | 0.4560 | candidate ceiling: R@30 0.638, R@50 0.708, R@100 0.805 |
+| Hybrid + exclusion candidates -> same GPU reranker (top-30) | **0.4830** | no retraining; only the candidates changed -- current best |
 
 6x more training data + more epochs only moved the BM25-candidate reranker from 0.2805 -> 0.2895 (+0.009), nowhere near the 0.3780 BM25-candidate ceiling and still well below dense retrieval's 0.3440. This pointed at the **candidate generator**, not undertraining, as the bottleneck. Confirmed: swapping BM25 candidates for dense-retrieval candidates, at the *same* small training scale (3k instances, 1 epoch) that only got 0.2805 with BM25, jumped straight to 0.3565. Scaling that up the same way the BM25 variant was scaled (full 18k instances, 2 epochs, GPU) pushed it further to **0.3770** -- here, unlike the BM25 case, more data/epochs *did* help meaningfully (+0.0205), because the candidates themselves are good enough that more training actually has something to learn from. This is the current local-best method and the one to submit to Kaggle.
 
@@ -85,6 +88,12 @@ and `STUDENT_ID` set before the actual submission.
 
 ## Next steps
 
+0. **v2 (in progress)**: `sagemaker/improve_v2.ipynb` -- fine-tune the
+   bi-encoder, retrain the reranker on hybrid+exclusion candidates with all
+   5 reviews clipped to fit 512 tokens, rerank top-50, blend reranker and
+   retrieval ranks (`fuse.py`). Baseline to beat: 0.4830. The exclusion
+   prior relies on dataset structure; confirm it on Kaggle and state it in
+   the report.
 1. ~~Try reranking dense-retrieval candidates instead of BM25's.~~ Done --
    0.3565 at small scale, confirms BM25 candidate generation was the
    bottleneck (see analysis above `candidates.py`).
