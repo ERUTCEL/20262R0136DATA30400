@@ -38,4 +38,4 @@ TOP_K = 10
 # text.
 CROSS_ENCODER_MAX_LENGTH = 256
 
-STUDENT_ID = os.environ.get("STUDENT_ID", "CHANGE_ME")
+STUDENT_ID = os.environ.get("STUDENT_ID", "korea-dt-08")
