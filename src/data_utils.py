@@ -50,8 +50,12 @@ class ReviewInstance:
     item_id: Optional[str] = None
     category_path: Optional[str] = None
 
-    def to_text(self) -> str:
-        return " ".join(self.reviews)
+    def to_text(self, words_per_review: Optional[int] = None) -> str:
+        """Concatenate reviews; with words_per_review, clip each review so all
+        five fit inside a model's token limit instead of only the first one or two."""
+        if not words_per_review:
+            return " ".join(self.reviews)
+        return " | ".join(" ".join(r.split()[:words_per_review]) for r in self.reviews)
 
 
 def _coerce_reviews(raw) -> list[str]:

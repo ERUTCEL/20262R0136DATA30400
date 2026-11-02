@@ -20,6 +20,34 @@ from data_utils import load_catalog, load_test_queries, load_train_gold
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 
+QUERY_FORMAT_FILE = "query_format.json"
+
+
+def save_query_format(model_dir: str, words_per_review: int, **extra) -> None:
+    with open(os.path.join(model_dir, QUERY_FORMAT_FILE), "w", encoding="utf-8") as f:
+        json.dump({"words_per_review": words_per_review, **extra}, f)
+
+
+def load_query_format(model_dir: str) -> dict:
+    path = os.path.join(model_dir, QUERY_FORMAT_FILE)
+    if not os.path.exists(path):
+        return {}
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def query_words_per_review(model_name: str):
+    """Query formatting a fine-tuned model was trained with (None = full concat)."""
+    return load_query_format(model_name).get("words_per_review") or None
+
+
+def cache_name_for(model_name: str) -> str:
+    if model_name == DEFAULT_MODEL:
+        return "catalog_emb.npy"
+    slug = os.path.normpath(model_name).replace(os.sep, "_").replace("/", "_").replace(":", "")
+    return f"catalog_emb_{slug}.npy"
+
+
 def encode_catalog(model: SentenceTransformer, catalog_path: str = CATALOG_PATH, cache_name: str = "catalog_emb.npy"):
     cache_path = os.path.join(CKPT_DIR, cache_name)
     ids_path = cache_path.replace(".npy", "_ids.json")
@@ -40,12 +68,14 @@ def encode_catalog(model: SentenceTransformer, catalog_path: str = CATALOG_PATH,
     return embs, item_ids
 
 
-def rank_instances(model, catalog_embs, item_ids, instances, k: int = TOP_K, batch_size: int = 64):
+def rank_instances(
+    model, catalog_embs, item_ids, instances, k: int = TOP_K, batch_size: int = 64, words_per_review=None
+):
     predictions = {}
     catalog_t = torch.tensor(catalog_embs)
     for start in tqdm(range(0, len(instances), batch_size), desc="Dense scoring"):
         batch = instances[start : start + batch_size]
-        texts = [inst.to_text() for inst in batch]
+        texts = [inst.to_text(words_per_review) for inst in batch]
         q_embs = model.encode(texts, batch_size=batch_size, normalize_embeddings=True, show_progress_bar=False)
         q_t = torch.tensor(q_embs)
         sims = q_t @ catalog_t.T
@@ -65,11 +95,13 @@ def main():
     args = ap.parse_args()
 
     model = SentenceTransformer(args.model)
-    catalog_embs, item_ids = encode_catalog(model)
+    catalog_embs, item_ids = encode_catalog(model, cache_name=cache_name_for(args.model))
 
     loader = load_test_queries if args.is_test else load_train_gold
     instances = loader(args.queries)
-    predictions = rank_instances(model, catalog_embs, item_ids, instances)
+    predictions = rank_instances(
+        model, catalog_embs, item_ids, instances, words_per_review=query_words_per_review(args.model)
+    )
 
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(predictions, f)
