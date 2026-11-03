@@ -38,4 +38,6 @@ TOP_K = 10
 # text.
 CROSS_ENCODER_MAX_LENGTH = 256
 
-STUDENT_ID = os.environ.get("STUDENT_ID", "korea-dt-08")
+# Submission filename uses the student ID; the Kaggle team name is the
+# User ID from User_IDs.xlsx (korea-dt-08) -- they are different.
+STUDENT_ID = os.environ.get("STUDENT_ID", "2022130213")

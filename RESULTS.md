@@ -92,7 +92,9 @@ and `STUDENT_ID` set before the actual submission.
 ## Next steps
 
 0. **v2 done** (`sagemaker/improve_v2.ipynb`): val 0.7215. Submit
-   `submissions/korea-dt-08_v2_fused.csv` (checked: 19,858 rows, 10 unique
+   `submissions/2022130213_final.csv` (= `korea-dt-08_v2_fused.csv`; the
+   filename uses the student ID 2022130213, the Kaggle **team name** must be
+   the User ID `korea-dt-08`) (checked: 19,858 rows, 10 unique
    catalog items each, no train-labeled items). The biggest single gain was
    fine-tuning the bi-encoder (candidate R@10 0.456 -> 0.6545). The exclusion
    prior relies on dataset structure; confirm it on Kaggle and state it in
