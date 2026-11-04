@@ -1,5 +1,50 @@
 # Results Log
 
+## Handoff (read this first in a new session)
+
+**Assignment** (`~/Downloads/final_project.pdf`, DATA304 2026 Fall):
+- Due **2026-12-19 23:59 KST** (Kaggle + LMS). Grading: 50% Kaggle private
+  leaderboard (Recall@10), 50% report; +2% for >=10 GitHub commits.
+- Kaggle **team name must be `korea-dt-08`** (User ID from `User_IDs.xlsx`);
+  submission filename `2022130213_final.csv` (student ID). Unlimited submissions.
+- GitHub repo `20262R0136DATA30400`, private until after the deadline;
+  commits after the deadline don't count. Code must run without
+  modification: README with reproduction steps, a `.sh` that runs the whole
+  pipeline, large models hosted externally (e.g. Google Drive) with links.
+- Report: English, <=8 pages, course template. Must include a framework
+  figure, how the 5 reviews are used + losses/strategies, a results table
+  with **Kaggle** Recall@10 including BM25, dense retrieval and LTR, one
+  success + one failure case study, and 1-2 sentences on how the tropical
+  floral shower-curtain design (PDF Figure 1) creates a relaxing bathroom.
+- LLM: only GPT-4o mini, <=1,000 calls, never send review text (or
+  summaries), log every prompt/output. Not used so far.
+- Honor code: no external data; pretrained models must not be fine-tuned on
+  Amazon data (checked, see "Model provenance"). Test reviews may be used
+  for training. Seeds fixed via `config.set_seed()`.
+
+**Working conventions**: commits have **no** `Co-Authored-By` line (user's
+request, school assignment). Explain before changing code. Local CPU is slow
+(~5 items/s at 384 tokens); GPU work goes to the course SageMaker notebook
+(1x L4 24 GB) via JupyterLab upload; folder `3차 업데이트` there already
+holds `data/` plus `checkpoints/biencoder_ft` and `checkpoints/ce_v2`.
+Run Python with `.venv/Scripts/python`.
+
+**Current best on Kaggle: 0.5776** (`7_ft_dense_no_excl.csv`, copied to
+`submissions/2022130213_final.csv`). Leaderboard top is ~0.73.
+
+**In progress (v4)**: `src/memory.py` (train-review memory channel),
+`src/rerank_fuse.py` (dense top-100 + memory top-20 pools scored once by
+the reranker), generalized `src/fuse.py` (per-channel rank weights, tuned
+by grid), `src/make_proxy.py` (proxy split: half of val gets 2 reviews in
+memory, queries use the other 3), `sagemaker/improve_v4.ipynb`. `fuse.py`
+was regression-checked (reproduces v2's 0.72 on the old dump); the CPU
+smoke test of `rerank_fuse.py` on `data/smoke_pq.json`/`smoke_pm.json` was
+interrupted before finishing. Next: finish that smoke test (use small
+`--n-dense 8 --n-memory 3`), zip `src/` + `analysis/` as
+`sagemaker/code_v4.zip`, upload it into `3차 업데이트`, run the v4 notebook,
+then submit `v4_no_memory.csv` (expected ~0.63) and `v4_memory_tuned.csv`
+to Kaggle.
+
 Source of truth for what has actually finished (background jobs on this
 machine have died across session restarts; terminal scrollback is not
 reliable). Val = `data/val_split.json`, 2,000 instances held out of
