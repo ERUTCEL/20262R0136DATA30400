@@ -2,6 +2,9 @@
 
 ## Handoff (read this first in a new session)
 
+Report material (method history, reasons, failures, tables) is in
+`REPORT_NOTES.md` -- keep appending to it as experiments finish.
+
 **Assignment** (`~/Downloads/final_project.pdf`, DATA304 2026 Fall):
 - Due **2026-12-19 23:59 KST** (Kaggle + LMS). Grading: 50% Kaggle private
   leaderboard (Recall@10), 50% report; +2% for >=10 GitHub commits.
