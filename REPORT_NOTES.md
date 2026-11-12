@@ -117,7 +117,35 @@ Up-to-date tables live in `RESULTS.md`.
   structural priors about the test set need a direct test (here, two Kaggle
   submissions differing only in that prior).
 
-### 2.7 In progress / not yet evaluated
+### 2.7 v4: reranking fine-tuned-dense candidates with fusion (Kaggle 0.65132)
+- Pipeline: fine-tuned bi-encoder top-100 (no train-product exclusion) ->
+  v2 cross-encoder scores each pool once -> weighted rank fusion with the
+  dense rank. Val 0.6355 vs. dense alone 0.5730; Kaggle 0.65132 vs. 0.5776.
+- Train-review memory (dense and BM25 over train reviews -> item_id) was
+  added as extra pool/rank channels. Tuned on a proxy split (half of val gets
+  2 reviews in memory), it got weight 0: mem_dense alone 0.217 and mem_bm25
+  0.0865 Recall@10 on the proxy, far below dense (0.4625). Honest reading:
+  this memory design did not help; it does not prove the real test overlap
+  is useless, because the proxy gives memory only 2 reviews per product.
+- Pool recall ceiling (val) is 0.8955, so the reranker/fusion still leaves
+  ~26pp on the table.
+
+### 2.8 v5: retrained listwise reranker (negative result, val 0.6265)
+- Setup: same pools as v4 (fine-tuned dense top-100, no exclusion). New
+  `ms-marco-MiniLM-L-6-v2` cross-encoder trained listwise (1 positive + 7 hard
+  negatives from the fine-tuned dense top-50 + 2 in-batch negatives), 2 epochs
+  on all 18k `train_split` queries, batch 4, max length 384 (batch 8 / length
+  512 ran out of memory on a 15 GB T4: 80 pairs x 512 tokens).
+- Result on val: reranker alone 0.5780 (v2: 0.5765), fused 0.6265 (v4: 0.6355).
+  Not submitted. A 4,000-query / 1-epoch Colab pilot had already shown the same
+  picture (fused 0.630 vs 0.632 on 500 val queries).
+- Interpretation: matching the training negatives to the inference pools and
+  switching to a listwise loss did not move the reranker; a 6-layer MiniLM
+  cross-encoder seems to saturate around 0.58 alone. The gain over dense comes
+  mostly from fusing the two rankings, so capacity (a larger reranker) or a
+  better first stage is the next lever, not more tuning of this model.
+
+### 2.9 In progress / not yet evaluated
 - Train-review memory (`src/memory.py`): since ~half the test products have
   train reviews, match the query's reviews against train reviews (dense
   with the fine-tuned encoder, and BM25) and add those item_ids as a channel.

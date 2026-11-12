@@ -32,21 +32,49 @@ request, school assignment). Explain before changing code. Local CPU is slow
 holds `data/` plus `checkpoints/biencoder_ft` and `checkpoints/ce_v2`.
 Run Python with `.venv/Scripts/python`.
 
-**Current best on Kaggle: 0.5776** (`7_ft_dense_no_excl.csv`, copied to
-`submissions/2022130213_final.csv`). Leaderboard top is ~0.73.
+**Current best on Kaggle: 0.78688** (`25_ensBD_w40_tau48.csv`, 2026-11-12; = `submissions/2022130213_final.csv`):
+arm B (weight 0.4) + arm D (0.6), each with inverted softmax and train-review memory (lam 0.5, tau 0.48),
+`analysis/make_sub_ens.py`; val R@10 without memory 0.732. `26_ensBCD_tau48.csv` (B 0.3 + C 0.2 + D 0.5,
+val 0.7285) scored 0.78678: adding C to B+D does not help (D is a continuation of C).
+Previous best 0.77127 (`22_ensBC_w40_tau48.csv`):
+score-level ensemble of arm B (weight 0.4) and arm C (0.6), each with inverted softmax and train-review
+memory (lam 0.5, tau 0.48), `analysis/make_sub_ens.py`. val R@10 without memory: 0.7145 (C alone 0.6905,
+B alone 0.647; 0.5/0.5 gives 0.7155), i.e. +2.4pp on val and +2.6pp on Kaggle over C alone.
+`23_ensBC_w50_tau48.csv` (0.5/0.5) is written but not submitted.
+Arm D (v9: arm C continued for 6 epochs with gradient cache, batch 64, review loss; `checkpoints/bi9_D`,
+embeddings `checkpoints/emb9_D`): val R@10 0.712 raw (epoch 4: 0.709), 0.715 with inverted softmax.
+Test files written with `make_sub_ens.py` (tau 0.48, lam 0.5); 25 -> 0.78688, 26 -> 0.78678, 24 not submitted:
+`24_v9D_is_mem_tau48.csv` (D alone, val 0.715), `25_ensBD_w40_tau48.csv` (B 0.4 + D 0.6, val 0.732),
+`26_ensBCD_tau48.csv` (B 0.3 + C 0.2 + D 0.5, val 0.7285). val numbers are without memory.
+Before that: 0.74509 (`20_v7C_dense_is_mem_tau48_lam50.csv`, arm C alone, tau 0.48).
+Previous: 0.73844 (`19_v7C_dense_is_mem_share61.csv`, 2026-11-12: v7 arm C
+all-mpnet-base-v2 *epoch-2 checkpoint* (val R@10 0.685; training crashed with OOM at batch 16)
++ inverted softmax + train-review memory lam 0.5 / tau 0.52, no reranker).
 
-**In progress (v4)**: `src/memory.py` (train-review memory channel),
-`src/rerank_fuse.py` (dense top-100 + memory top-20 pools scored once by
-the reranker), generalized `src/fuse.py` (per-channel rank weights, tuned
-by grid), `src/make_proxy.py` (proxy split: half of val gets 2 reviews in
-memory, queries use the other 3), `sagemaker/improve_v4.ipynb`. `fuse.py`
-was regression-checked (reproduces v2's 0.72 on the old dump); the CPU
-smoke test of `rerank_fuse.py` on `data/smoke_pq.json`/`smoke_pm.json` was
-interrupted before finishing. Next: finish that smoke test (use small
-`--n-dense 8 --n-memory 3`), zip `src/` + `analysis/` as
-`sagemaker/code_v4.zip`, upload it into `3차 업데이트`, run the v4 notebook,
-then submit `v4_no_memory.csv` (expected ~0.63) and `v4_memory_tuned.csv`
-to Kaggle.
+| Kaggle, dense only | no memory | tau 0.60 | tau 0.56 | tau 0.52 | tau 0.48 |
+|---|---|---|---|---|---|
+| arm B MiniLM (val 0.6275, +IS 0.647) | 0.66905 | 0.68234 | 0.69795 | 0.71014 | 0.71396 |
+| arm C mpnet epoch 2 (val 0.685, +IS 0.6905) | 0.71135 | | | 0.73844 | 0.74509 |
+
+Memory is worth +4.5pp (B) / +2.7pp at tau 0.52 (C); the B curve flattens near tau 0.48.
+Arm C at tau 0.44 (`21_v7C_dense_is_mem_tau44_lam50.csv`): 0.74519, i.e. flat vs. tau 0.48 (0.74509):
+the plateau is tau 0.44-0.48. tau 0.48 is kept (the less aggressive of two equal settings).
+Model size is the main lever: C beats B by 4.2pp without memory after only 2 epochs.
+Leaderboard top is reported at about 0.78 (2026-11-12).
+
+**v4 result (done, run on SageMaker L4)**: fine-tuned dense top-100 (no
+exclusion) + train-review memory top-20, all scored once by the v2 reranker,
+then rank-fused. Weights tuned on the proxy split chose `dense=1.0,
+mem_bm25=0, mem_dense=0`, i.e. the memory channels were switched off, so
+`v4_memory_tuned.csv` == `v4_no_memory.csv` (byte-identical). Val 0.6355 ->
+Kaggle 0.65132. Memory alone is weak on the proxy (mem_dense 0.217,
+mem_bm25 0.0865 vs. dense 0.4625), so it never earned a non-zero weight.
+v5 (retrained listwise reranker on FT-dense negatives, all 18k train_split,
+2 epochs): val 0.6265 < 0.6355, reranker alone 0.5780 vs 0.5765 -> not
+submitted. Remaining ideas: reranker retrained on fine-tuned-dense negatives,
+`all-mpnet-base-v2` bi-encoder, retraining on all 20k `train_gold`, a better
+memory channel (the proxy only gives memory 2 reviews per product, which may
+understate the real test setting).
 
 Source of truth for what has actually finished (background jobs on this
 machine have died across session restarts; terminal scrollback is not
@@ -63,8 +91,11 @@ reliable). Val = `data/val_split.json`, 2,000 instances held out of
 | 4 | Dense top-30 + LTR cross-encoder (pointwise BCE) | 0.3770 | 0.3951 | `4_dense_ltr.csv` |
 | 5 | v2 reranker only (**with train-product exclusion**) | 0.6895 | 0.3388 | `5_v2_reranker_only.csv` |
 | 6 | v2 reranker + rank fusion (**with exclusion**) | 0.7215 | 0.3539 | `6_v2_fused.csv` |
-| 7 | **Fine-tuned bi-encoder, no exclusion** | 0.5730 | **0.5776** | `7_ft_dense_no_excl.csv` = `submissions/2022130213_final.csv` |
+| 7 | Fine-tuned bi-encoder, no exclusion | 0.5730 | 0.5776 | `7_ft_dense_no_excl.csv` = `submissions/2022130213_final.csv` |
 | 8 | Fine-tuned bi-encoder, with exclusion | 0.6545 | 0.3184 | `8_ft_dense_excl.csv` |
+| 9 | FT dense top-100 + v2 reranker, rank fusion, no exclusion (v4) | 0.6355 | 0.65132 | `9_v4_dense_rerank_fused.csv` |
+| 10 | v7 arm B bi-encoder + inverted softmax (dense only) | 0.647 | 0.66905 | `10_v7B_dense_is.csv` |
+| 11 | **v7 arm B + inverted softmax + train-review memory (dense only)** | n/a (memory not measurable on val) | **0.68234** | `11_v7B_dense_is_mem.csv` = `submissions/2022130213_final.csv` |
 
 Without the exclusion, val tracks Kaggle closely (Kaggle is 0.005-0.03
 higher for every method), so val is a trustworthy proxy -- except for
@@ -145,3 +176,44 @@ training sets, none Amazon), `cross-encoder/ms-marco-MiniLM-L-6-v2` and
    train product is covered.
 5. Report: Kaggle table above (BM25 / dense / LTR all present), the
    exclusion failure as an analysis point.
+
+## v7 audit and CPU experiments (2026-11-11, existing fine-tuned MiniLM bi-encoder, val 2,000, no exclusion)
+
+- Failure mode: R@1 0.268 / R@10 0.573 / R@100 0.8955 / R@500 0.982. The catalog
+  is 500 fine categories x ~100 products; misses are same-category products, not
+  near-duplicates (top-1 vs gold title Jaccard median 0.09, same store 3.7%).
+  Long item text is harder: gold title >= 25 words R@10 0.494 vs < 8 words 0.712.
+- Test top-1 is a train product for 40% of queries = base rate 20k/50k, i.e. test
+  products look uniformly drawn from the catalog. Review timestamps are only a
+  weak same-product signal (range overlap 69% vs 43% for random pairs).
+- E1 hubness / one-to-one prior (`analysis/qbnorm.py`, inverted softmax over the
+  val+test query bank, beta 20, alpha 0.5): R@10 0.573 -> 0.5995, R@100 0.8955 ->
+  0.9085. (CSLS k=1 w=1 numbers in the log are a tie artifact; ignore.)
+- E2 review memory, zero-shot (`analysis/review_memory.py`, 3-vs-2 review proxy,
+  score fusion tuned on half of val): seen 0.490 / unseen 0.462 / 40:60 mix 0.473
+  vs 0.471 metadata only. Memory alone R@10 0.43 of 18,001. No gain without a
+  model trained for review-to-review matching -> tested by arm B of v7.
+- GPU next: `sagemaker/improve_v7.ipynb` (`src/biencoder_v7.py`: augmentation,
+  same-category batches, re-mined hard negatives, optional review loss; arms
+  MiniLM A/B and all-mpnet-base-v2 C; exports embeddings for offline fusion).
+  Not run yet.
+
+## v7 bi-encoder (2026-11-12, SageMaker L4, `src/biencoder_v7.py`, val 2,000, no exclusion)
+
+| Arm | Model / recipe | R@1 | R@10 | R@100 | rev 3v2 R@10 (of 2,000) |
+|---|---|---|---|---|---|
+| old | MiniLM-L6, 3 static epochs | 0.268 | 0.5730 | 0.8955 | - |
+| A | MiniLM-L6, v7 recipe, 8 epochs (21 min) | 0.305 | 0.6280 | 0.9165 | 0.744 |
+| B | A + review<->review loss (26 min) | 0.306 | 0.6275 | 0.9185 | 0.785 |
+| C | all-mpnet-base-v2, v7 recipe, batch 16 | running (batch 32/24 OOM on the L4) | | | |
+
+Offline fusion on arm B embeddings (`analysis/fusion_v7.py`, log in `checkpoints/emb7_B/fusion_v7.log`):
+- Inverted softmax over the val+test bank (beta 20, alpha 0.5): R@10 0.6275 -> 0.647.
+- Review memory, 3-vs-2 proxy, (lam 0.5, tau 0.5) tuned on half of val, held-out half:
+  metadata only 0.497 -> seen 0.557 / unseen 0.497 (mix 0.521); on top of the IS scores
+  0.517 -> seen 0.573 / unseen 0.518 (mix 0.540). Unlike the zero-shot test (E2), the
+  review loss makes memory help seen products without hurting unseen ones.
+- Test files (`analysis/make_sub_v7.py`, dense only, no reranker), NOT yet scored on Kaggle:
+  `submissions/kaggle/10_v7B_dense_is.csv` and `11_v7B_dense_is_mem.csv` (Kaggle 0.68234). For the real
+  5-vs-5 setting tau was calibrated without labels to 0.60 so that ~40% of top-1
+  predictions are train products (tau 0.52 gave 61%, an over-boost).

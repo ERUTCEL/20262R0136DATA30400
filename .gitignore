@@ -31,3 +31,6 @@ colab/*.zip
 # OS
 .DS_Store
 Thumbs.db
+
+# Result bundles downloaded from SageMaker into the repo root
+/*.zip
