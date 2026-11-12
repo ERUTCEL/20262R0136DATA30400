@@ -1,90 +1,127 @@
 # DATA304 Final Project — Which Product Are These Reviews About?
 
-Matches 5-review query instances to the correct product among 50,000 catalog
-items, returning a ranked top-10 of candidate item IDs. Scored by Recall@10.
+Each query is five reviews of one unknown product; the task is to return the 10 most likely
+products out of a catalog of 50,000 (metric: Recall@10).
 
-## Status
+- Student ID `2022130213`, Kaggle team `korea-dt-08`
+- Final submission: `submissions/2022130213_final.csv`, **Kaggle Recall@10 0.78688**
+- Full experiment log: [`RESULTS.md`](RESULTS.md); method history and failure analysis: [`REPORT_NOTES.md`](REPORT_NOTES.md)
 
-Pipeline skeleton only — **data has not been downloaded yet**. See TODO below.
+## Final method
 
-## Setup
+```
+5 reviews ──► query text ──► bi-encoder B (MiniLM-L6)  ──► cosine to 50k product embeddings ─┐
+                         └─► bi-encoder D (MPNet-base) ──► cosine to 50k product embeddings ─┤
+                                                                                             ▼
+      per model:  s = cos(q, product)                                 metadata match
+                    - (alpha/beta) * logsumexp_q' beta*cos(q', product)  inverted softmax over all test queries
+                    + lam * (cos(q, train reviews of product) - tau)     review memory, train products only
+                                                                                             ▼
+                              final score = 0.4 * s_B + 0.6 * s_D  ──►  top 10 product IDs
+```
+
+1. **Query / product text.** A query is the five reviews, each cut to its first 50 words, joined with
+   ` | `. A product is its title, store, features and description.
+2. **Fine-tuned bi-encoders** (`src/biencoder_v7.py`). Symmetric InfoNCE (scale 20) between queries and
+   their products with: in-batch negatives drawn from the same category (groups of 8 instances per
+   category), one hard negative per query re-mined with the current model, review augmentation
+   (shuffled review order, occasionally a random 50-word window instead of the first 50 words), and an auxiliary review-to-review loss (3 reviews
+   of a product must retrieve its other 2). Large batches for MPNet use a gradient cache.
+   - Arm **B**: `all-MiniLM-L6-v2`, 8 epochs, batch 64 (val Recall@10 0.6275).
+   - Arm **C**: `all-mpnet-base-v2`, 2 epochs, batch 16 (val 0.685). Arm **D**: C continued for
+     6 epochs at batch 64 (val 0.712).
+3. **Inverted softmax** (`beta` 20, `alpha` 0.5). The 19,858 test queries describe distinct products,
+   so a product that is close to many queries is penalised. No labels are used.
+4. **Train-review memory** (`lam` 0.5, `tau` 0.48). 20,000 catalog products have five labelled reviews
+   in `train_gold.json`; for those products the similarity between the query and the embedding of
+   these reviews is added to the score. An estimated 40-50% of the test products are such products.
+5. **Ensemble.** Weighted sum of the two models' scores (B 0.4, D 0.6).
+
+All hyper-parameters except `tau` were chosen on the 2,000-instance validation split, whose
+products never occur in the training split. `tau` cannot be validated offline (validation
+products have no memory) and was chosen from the Kaggle scores listed in `RESULTS.md`.
+
+## Results (Kaggle Recall@10)
+
+| Method | val | Kaggle |
+|---|---|---|
+| BM25 | 0.1825 | 0.1981 |
+| Dense retrieval, `all-MiniLM-L6-v2` zero-shot | 0.3440 | 0.3569 |
+| Dense top-30 + fine-tuned cross-encoder (learning to rank) | 0.3770 | 0.3951 |
+| Fine-tuned bi-encoder top-100 + cross-encoder, rank fusion | 0.6355 | 0.65132 |
+| Arm B + inverted softmax | 0.6470 | 0.66905 |
+| Arm B + inverted softmax + review memory | – | 0.71396 |
+| Arm C + inverted softmax + review memory | – | 0.74509 |
+| Ensemble B + C, inverted softmax + review memory | 0.7145 | 0.77127 |
+| **Ensemble B + D, inverted softmax + review memory (final)** | 0.7320 | **0.78688** |
+
+val numbers are without review memory (validation products have none).
+
+## Reproduction
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # or .venv\Scripts\activate on Windows
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Place the provided files in `data/`:
-
-```
-data/catalog.json
-data/train_gold.json
-data/test_queries.json
-data/category_taxonomy.txt
-```
-
-Then sanity-check the schema matches what `src/data_utils.py` expects:
+Put the course files in `data/`: `catalog.json`, `train_gold.json`, `test_queries.json`,
+`category_taxonomy.txt`. Then:
 
 ```bash
-cd src && python data_utils.py
+./run_pipeline.sh          # writes submissions/2022130213_final.csv
 ```
 
-(If any field names differ from `ITEM_ID_KEYS` / `REVIEW_KEYS` in
-`data_utils.py`, add the real key there — everything downstream reads
-through this one module.)
-
-## Pipeline
-
-| Stage | Script | What it does |
+| Stage | Command run by `run_pipeline.sh` | Output |
 |---|---|---|
-| 0 | `src/split.py` | 90/10 train/val split of `train_gold.json` for offline Recall@10 |
-| 1 | `src/bm25_baseline.py` | BM25 over catalog metadata, reviews as query |
-| 2 | `src/dense_retrieval.py` | Pretrained bi-encoder (`all-MiniLM-L6-v2`) cosine retrieval |
-| 3 | `src/ltr_finetune.py` | Fine-tunes a cross-encoder reranker (learning-to-rank) on BM25 hard negatives |
-| 4 | `src/predict.py` | Final pipeline: BM25 top-50 candidates -> fine-tuned reranker -> top 10; writes the Kaggle CSV |
-| - | `src/evaluate.py` | Local Recall@10 against `val_split.json` |
-| - | `src/dummy_baseline.py` | Random-prediction sanity check of the submission format |
+| 1 | `src/split.py` | `data/train_split.json` (18,000), `data/val_split.json` (2,000) |
+| 2 | `src/biencoder_v7.py` (MiniLM) | `checkpoints/bi7_B` |
+| 3 | `src/biencoder_v7.py` (MPNet, 2 epochs) | `checkpoints/bi7_C` |
+| 4 | `src/biencoder_v7.py` (continue C) | `checkpoints/bi9_D` |
+| 5 | `src/export_embeddings.py` | `checkpoints/emb7_B`, `checkpoints/emb9_D` |
+| 6 | `analysis/make_sub_ens.py` | `submissions/2022130213_final.csv` |
 
-Run everything end to end:
+Stages 2–5 need a GPU (we used one NVIDIA L4, 24 GB: arm B 25 min, arm D 2.4 h). A stage is
+skipped when its output exists, so the script can be restarted and can start from the released
+files below. Use `PYTHON=/path/to/python ./run_pipeline.sh` to select an interpreter.
 
-```bash
-STUDENT_ID=<your_User_ID_from_User_IDs.xlsx> ./run_pipeline.sh
-```
+### Released files
 
-## TODO before this is submittable
+GPU training with mixed precision is not bit-for-bit deterministic, and arm C is the epoch-2
+checkpoint of a run that was cut short (the pipeline reproduces it with `--max-steps`). The
+exact artifacts behind the Kaggle score are therefore released:
 
-- [ ] **Get the dataset download link** (the PDF's "Link" didn't resolve to
-      an actual URL in the text extraction) and populate `data/`.
-- [ ] Confirm `train_gold.json` / `test_queries.json` field names against
-      `REVIEW_KEYS` / `ITEM_ID_KEYS` in `src/data_utils.py`.
-- [ ] Download the real `sample_submission.csv` from Kaggle and confirm the
-      column layout matches `write_submission()` in `src/predict.py`
-      (currently assumes `query_id,item_id_1..item_id_10`; a long format is
-      also supported via `--format long`).
-- [ ] Set `STUDENT_ID` / Kaggle team name to the assigned User ID
-      (`User_IDs.xlsx`) — this is mandatory for grading credit.
-- [ ] Verify any pretrained models used (e.g. `all-MiniLM-L6-v2`,
-      `cross-encoder/ms-marco-MiniLM-L-6-v2`) were **not** fine-tuned on
-      Amazon product data, per the honor code.
-- [ ] If GPT-4o mini is used anywhere in the code path, log every
-      prompt/output pair under `llm_logs/`, stay under 1,000 calls total,
-      and never pass review text (or summaries/rewrites of it) to the API —
-      only catalog metadata may be sent externally.
-- [ ] Make >=10 commits before the deadline for the participation extra
-      credit.
-- [ ] Keep the repo private until after submission, then make it public.
+- Download link: **TODO — add the Google Drive link before the deadline**
+- `emb7_B/`, `emb9_D/` — exported embeddings (float16, about 250 MB). Unpack into `checkpoints/`;
+  `./run_pipeline.sh` then runs only stage 6 on CPU in a few minutes and reproduces the submitted
+  file byte for byte (md5 `25c866cfed9b7383df3f68b577835849`).
+- `bi7_B/`, `bi7_C/`, `bi9_D/` — trained models. Unpack into `checkpoints/` to skip training and
+  re-export the embeddings (stage 5).
+
+## Pretrained models
+
+Both were checked against their model cards: neither training set contains Amazon product data.
+
+| Model | Use | Training data |
+|---|---|---|
+| [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | arm B, dense baseline | 1B sentence pairs listed on the card |
+| [`sentence-transformers/all-mpnet-base-v2`](https://huggingface.co/sentence-transformers/all-mpnet-base-v2) | arms C / D | same collection |
+| [`cross-encoder/ms-marco-MiniLM-L-6-v2`](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) | learning-to-rank baseline only | MS MARCO |
+
+No external data is used. No external LLM API is called anywhere in the code, so there are no
+prompt logs. Test reviews are used only as an unlabelled query bank (inverted softmax), which the
+assignment allows.
 
 ## Reproducibility
 
-Seeds are fixed via `src/config.py::set_seed()` (Python `random`, NumPy,
-and PyTorch, including CUDA), called at the start of every entry-point
-script, per the assignment's reproducibility requirement.
+Seeds are fixed to 42 for Python `random`, NumPy and PyTorch (including CUDA) by
+`src/config.py::set_seed()`, called at the start of every training and export script; the
+train/val split, review augmentation and batch order use the same seed.
 
-## Report
+## Baselines and other experiments
 
-Must cover, per the assignment spec: (1) model/method with a pipeline
-figure, (2) training process (how the 5 reviews were combined, loss
-functions, any regularization/augmentation), (3) a results table
-comparing at least BM25, dense retrieval, and fine-tuned
-learning-to-rank by Kaggle Recall@10, and (4) a success + failure case
-study. Max 8 pages, English, using the provided template.
+The scripts of the earlier stages are kept for the comparisons in the report:
+`src/bm25_baseline.py` (BM25), `src/dense_retrieval.py` (zero-shot dense),
+`src/ltr_finetune.py` + `src/predict.py` (cross-encoder learning to rank),
+`src/biencoder_finetune.py`, `src/rerank_fuse.py`, `src/fuse.py`, `src/memory.py` (v4 pipeline),
+and the analyses in `analysis/`. Notebooks under `sagemaker/` and `colab/` are the drivers that
+ran these scripts on the course GPU instance. Commands and scores are in `RESULTS.md`.
