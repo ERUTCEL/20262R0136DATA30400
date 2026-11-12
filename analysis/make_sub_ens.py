@@ -1,6 +1,6 @@
 """Test submission from a weighted ensemble of exported bi-encoders (dense only).
 
-  python analysis/make_sub_ens.py --embs checkpoints/emb7_B checkpoints/emb7_C --weights 0.4 0.6 --name 22_ensBC
+  python analysis/make_sub_ens.py --embs checkpoints/emb7_B checkpoints/emb9_D --weights 0.4 0.6 --out submissions/2022130213_final.csv
 
 Per model:  s_m = cos(q, meta) - (alpha/beta) * lse_m  +  has_memory * lam * (cos(q, memory) - tau)
 Final:      sum_m w_m * s_m      (raw cosine scale, no per-query normalisation)
@@ -10,6 +10,7 @@ test file the same mixture (without memory, val+test bank) is evaluated on val.
 import argparse
 import csv
 import json
+import os
 
 import numpy as np
 
@@ -22,10 +23,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--embs", nargs="+", required=True)
     ap.add_argument("--weights", nargs="+", type=float, required=True)
-    ap.add_argument("--name", required=True)
+    ap.add_argument("--name", help="writes submissions/kaggle/<name>.csv")
+    ap.add_argument("--out", help="explicit output path (overrides --name)")
     ap.add_argument("--lam", type=float, default=0.5)
     ap.add_argument("--tau", type=float, default=0.48)
     args = ap.parse_args()
+    if not (args.name or args.out):
+        ap.error("give --name or --out")
     val = json.load(open("data/val_split.json", encoding="utf-8"))
     val_items = [q["item_id"] for q in val]
 
@@ -59,7 +63,8 @@ def main():
         top.append(t)
     top = np.vstack(top)
     print(f"top-1 is a train product for {n_train / len(qids):.3f}", flush=True)
-    path = f"submissions/kaggle/{args.name}.csv"
+    path = args.out or f"submissions/kaggle/{args.name}.csv"
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["query_id"] + [f"item_id_{i}" for i in range(1, 11)])
