@@ -32,10 +32,22 @@ request, school assignment). Explain before changing code. Local CPU is slow
 holds `data/` plus `checkpoints/biencoder_ft` and `checkpoints/ce_v2`.
 Run Python with `.venv/Scripts/python`.
 
-**Current best on Kaggle: 0.78688** (`25_ensBD_w40_tau48.csv`, 2026-11-12; = `submissions/2022130213_final.csv`):
+**Current best on Kaggle: 0.80179** (`27_ensBDE_w20_40_40_tau48.csv`, 2026-11-15; = `submissions/2022130213_final.csv`):
+B 0.2 + D 0.4 + E 0.4 (E = `all-roberta-large-v1`), inverted softmax + train-review memory (lam 0.5, tau 0.48);
+val R@10 without memory 0.752. Leaderboard top is reported about 0.002 higher (2026-11-15).
+Previous best 0.78688 (`25_ensBD_w40_tau48.csv`, 2026-11-12):
 arm B (weight 0.4) + arm D (0.6), each with inverted softmax and train-review memory (lam 0.5, tau 0.48),
 `analysis/make_sub_ens.py`; val R@10 without memory 0.732. `26_ensBCD_tau48.csv` (B 0.3 + C 0.2 + D 0.5,
 val 0.7285) scored 0.78678: adding C to B+D does not help (D is a continuation of C).
+Arm E (v10, `sagemaker/run_v10_bg.ipynb`: `all-roberta-large-v1`, arm D recipe, 4 epochs, batch 64, chunk 12,
+170 min on the L4; embeddings `checkpoints/emb10_E`): val R@10 by epoch 0.6615 / 0.668 / 0.6915 / 0.707
+(still rising), 0.709 with inverted softmax (D: 0.715). val ensemble grid (IS scores, no memory):
+B 0.2 + D 0.4 + E 0.4 -> 0.752 (R@1 0.415, R@100 0.963; both val halves 0.750 / 0.754);
+D 0.5 + E 0.5 -> 0.749; B 0.4 + D 0.6 (current best) -> 0.732.
+`27_ensBDE_w20_40_40_tau48.csv` (tau 0.48, lam 0.5) -> Kaggle 0.80179 (+1.49pp over B+D).
+Memory variants of the same ensemble: `28_ensBDE_tau48_lam70.csv` -> 0.80118, `29_ensBDE_tau52_lam50.csv` -> 0.79534;
+tau 0.48 / lam 0.5 stays (weaker memory costs 0.65pp, stronger is flat).
+Next: `sagemaker/run_v11_bg.ipynb` continues arm E for 4 more epochs (arm F).
 Previous best 0.77127 (`22_ensBC_w40_tau48.csv`):
 score-level ensemble of arm B (weight 0.4) and arm C (0.6), each with inverted softmax and train-review
 memory (lam 0.5, tau 0.48), `analysis/make_sub_ens.py`. val R@10 without memory: 0.7145 (C alone 0.6905,
