@@ -34,3 +34,6 @@ Thumbs.db
 
 # Result bundles downloaded from SageMaker into the repo root
 /*.zip
+
+# Large inputs placed next to the SageMaker notebooks for upload
+sagemaker/*.json

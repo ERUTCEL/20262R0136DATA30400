@@ -229,3 +229,36 @@ Offline fusion on arm B embeddings (`analysis/fusion_v7.py`, log in `checkpoints
   `submissions/kaggle/10_v7B_dense_is.csv` and `11_v7B_dense_is_mem.csv` (Kaggle 0.68234). For the real
   5-vs-5 setting tau was calibrated without labels to 0.60 so that ~40% of top-1
   predictions are train products (tau 0.52 gave 61%, an over-boost).
+
+## Sparse Sinkhorn over the B+D+E ensemble (2026-12-02, CPU) -- rejected
+
+`analysis/sinkhorn_cands.py` keeps the top-400 ensemble candidates per val/test query (gold among
+them for 0.993 of val), `analysis/sinkhorn_sub.py` alternates column / row log-sum-exp
+normalisation over these sparse candidates (inverted softmax iterated). Val R@10 rose from 0.752
+to 0.82-0.83 over a broad plateau (beta 2-5, alpha 0.15-0.3, both val halves agree), but Kaggle fell:
+
+| File | beta / alpha / iters | val | Kaggle |
+|---|---|---|---|
+| `31_sink_b5_a0.3_i1.csv` | 5 / 0.3 / 1 | 0.8225 | 0.79x |
+| `32_sink_b4_a0.2_i2.csv` | 4 / 0.2 / 2 | 0.8235 | 0.76x |
+| `33_sink_b3_a0.15_i2.csv` | 3 / 0.15 / 2 | 0.8240 | 0.76x |
+| `34_sinkmeta_b5_a0.3_i1.csv` | 5 / 0.3 / 1, normalise meta scores, add memory after | 0.8165 | 0.796 |
+
+Lesson: val products are all unseen while ~half of the test products are train products, so
+assignment-style post-processing tuned on val does not transfer. The best stays file 27 (0.80179).
+
+## BM25 fused into the file-27 ensemble (2026-12-02, CPU) -- no gain
+
+`analysis/bm25_fuse.py`: BM25 (catalog text vs. the five reviews) on the top-400 candidates,
+fused as  ens + w * z(bm25). val R@10: w 0 -> 0.752 (halves 0.746 / 0.758), 0.005 -> 0.750,
+0.015 -> 0.752, 0.03 -> 0.741, 0.05 -> 0.7265. BM25 alone on the candidates 0.3215. Not submitted.
+Adding C (file 26) also did not help, so no other existing model adds to B+D+E.
+
+## Arm F and the B+D+E+F ensemble (2026-12-03) -- new best 0.80471
+
+Arm F (v11, `sagemaker/run_v11_bg.ipynb`): arm E continued for 4 epochs, 172 min on the L4; val R@10 by
+epoch 0.6965 / 0.696 / 0.6935 / 0.7035 (E: 0.707), 0.7065 with inverted softmax; embeddings `checkpoints/emb11_F`.
+val ensemble grid (`analysis/ens_grid.py`, IS scores, no memory): B 0.3 / D 0.3 / E 0.1 / F 0.3 -> 0.754,
+B 0.3 / D 0.3 / E 0.2 / F 0.2 -> 0.7535, file 27 weights -> 0.752.
+`35_ensBDEF_w30_30_20_20.csv` (make_sub_ens.py, lam 0.5, tau 0.48; top-1 is a train product for 0.623)
+-> **Kaggle 0.80471** (+0.29pp over file 27) = `submissions/2022130213_final.csv`.
