@@ -14,7 +14,13 @@ Changes over biencoder_finetune.py (3 static epochs, one static hard negative):
 - symmetric InfoNCE (query->item and item->query), mixed precision;
 - gradient cache (--chunk): memory is bounded by the chunk, not the batch, so a
   110M+ encoder trains with batch 64 on a 24 GB GPU (batch 16 ran out of memory
-  without it).
+  without it);
+- optional multi-task category classification (--cat-weight > 0): cosine
+  classifier heads on the query and gold-product embeddings predict the
+  taxonomy path at the chosen levels (13 / 38 / 136 / 500 classes), so the
+  encoder is also trained to separate category aspects (aspect-infused
+  bi-encoder, MtBERT-style). Heads are training-only; the saved model and all
+  inference code are unchanged.
 
 The model is saved in sentence-transformers format, so dense_retrieval.py,
 candidates.py and rerank_fuse.py keep working with it.
@@ -88,7 +94,7 @@ def topk_items(q, cat, k, batch=1024):
     return torch.cat(res)
 
 
-def evaluate(model, val, item_ids, item_texts, wpr, ks=(1, 10, 100)):
+def evaluate(model, val, item_ids, item_texts, wpr, ks=(1, 10, 100), heads=None, vocab=None):
     pos = {iid: i for i, iid in enumerate(item_ids)}
     cat = encode(model, item_texts)
     q = encode(model, [fmt_reviews(review_texts(v), wpr) for v in val])
@@ -96,6 +102,14 @@ def evaluate(model, val, item_ids, item_texts, wpr, ks=(1, 10, 100)):
     gold = torch.tensor([pos[v["item_id"]] for v in val])[:, None]
     hit = top == gold
     res = {f"R@{k}": round(hit[:, :k].any(1).float().mean().item(), 4) for k in ks}
+    if heads is not None:
+        # category accuracy of the query head (reviews only), per taxonomy level
+        y = cat_labels(val, vocab)
+        with torch.no_grad():
+            logits = heads(q.to(next(heads.parameters()).device))
+        for L, lg, yl in zip(vocab, logits, y):
+            ok = yl >= 0
+            res[f"catacc_L{L}"] = round((lg.argmax(1).cpu()[ok] == yl[ok]).float().mean().item(), 4)
     # review view (seen-product proxy): 3 reviews vs. the other 2 of the same product, among all val products
     rng = random.Random(SEED)
     a, b = [], []
@@ -148,6 +162,41 @@ def make_batches(train, batch_size, cat_group, rng):
     return batches
 
 
+def cat_prefix(path: str, level: int) -> str:
+    return " > ".join(path.split(" > ")[:level]) if path else ""
+
+
+def cat_vocab(rows, levels):
+    """Per level: sorted list of the taxonomy prefixes seen in the labelled rows."""
+    return {L: sorted({cat_prefix(r.get("category_path") or "", L) for r in rows} - {""}) for L in levels}
+
+
+def cat_labels(rows, vocab):
+    """LongTensor [n_levels, n_rows]; -1 where a row has no (or an unknown) category."""
+    out = []
+    for L, names in vocab.items():
+        idx = {n: i for i, n in enumerate(names)}
+        out.append([idx.get(cat_prefix(r.get("category_path") or "", L), -1) for r in rows])
+    return torch.tensor(out, dtype=torch.long)
+
+
+class CatHeads(torch.nn.Module):
+    """One cosine classifier per taxonomy level on L2-normalised embeddings."""
+
+    def __init__(self, dim, sizes, scale):
+        super().__init__()
+        self.scale = scale
+        self.w = torch.nn.ParameterList([torch.nn.Parameter(torch.randn(n, dim) * 0.02) for n in sizes])
+
+    def forward(self, e):
+        return [self.scale * e @ F.normalize(w, dim=-1).T for w in self.w]
+
+    def loss(self, e, y):
+        """Mean over levels of the cross-entropy; rows labelled -1 are ignored."""
+        losses = [F.cross_entropy(lg, yl, ignore_index=-1) for lg, yl in zip(self(e), y) if (yl >= 0).any()]
+        return torch.stack(losses).mean() if losses else e.sum() * 0.0
+
+
 def info_nce(a, b, scale, extra_b=None):
     """Symmetric InfoNCE between row-aligned a and b; extra_b are additional negatives for a->b."""
     labels = torch.arange(len(a), device=a.device)
@@ -173,6 +222,12 @@ def main():
     ap.add_argument("--hard-pool", type=int, default=30)
     ap.add_argument("--mine-at", type=int, nargs="*", default=[0, 3, 6], help="epochs before which negatives are re-mined")
     ap.add_argument("--review-weight", type=float, default=0.0, help="weight of the review<->review loss (0 = off)")
+    ap.add_argument("--cat-weight", type=float, default=0.0,
+                    help="weight of the multi-task category classification loss on query and product (0 = off)")
+    ap.add_argument("--cat-levels", type=int, nargs="+", default=[1, 2, 3, 4],
+                    help="taxonomy levels with a classifier head (1 = 13 top categories ... 4 = 500 leaves)")
+    ap.add_argument("--cat-head-lr", type=float, default=1e-3, help="learning rate of the (randomly initialised) heads")
+    ap.add_argument("--cat-scale", type=float, default=20.0, help="logit scale of the cosine classifier heads")
     ap.add_argument("--eval-every", type=int, default=2)
     ap.add_argument("--no-fp16", action="store_true")
     ap.add_argument("--chunk", type=int, default=32,
@@ -203,7 +258,25 @@ def main():
         print(f"resuming after epoch {state['epoch']} from {last_dir}", flush=True)
     model = SentenceTransformer(last_dir if state else args.base_model, device=dev)
     model.max_seq_length = args.max_seq_length
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+    heads, vocab, y_train = None, None, None
+    param_groups = [{"params": list(model.parameters()), "lr": args.lr, "weight_decay": 0.01}]
+    if args.cat_weight > 0:
+        vocab = cat_vocab(train, args.cat_levels)
+        y_train = cat_labels(train, vocab)
+        heads = CatHeads(model.get_sentence_embedding_dimension(), [len(v) for v in vocab.values()],
+                         args.cat_scale).to(dev)
+        heads_path = os.path.join(last_dir, "cat_heads.pt")
+        if state and os.path.exists(heads_path):
+            heads.load_state_dict(torch.load(heads_path, map_location=dev)["state"])
+        param_groups.append({"params": list(heads.parameters()), "lr": args.cat_head_lr, "weight_decay": 0.0})
+        print("category heads: " + ", ".join(f"L{L} {len(v)} classes" for L, v in vocab.items())
+              + f"; labelled rows {(y_train[0] >= 0).float().mean().item():.3f}", flush=True)
+    opt = torch.optim.AdamW(param_groups)
+
+    def save_heads(path):
+        if heads is not None:
+            os.makedirs(path, exist_ok=True)
+            torch.save({"state": heads.state_dict(), "vocab": vocab}, os.path.join(path, "cat_heads.pt"))
     steps_per_epoch = math.ceil(len(train) / args.batch_size)
     total = steps_per_epoch * args.epochs
     warm = int(0.06 * total)
@@ -246,7 +319,14 @@ def main():
             parts.append(E[off : off + len(g)])
             off += len(g)
         loss = loss_fn(parts)
-        (grad,) = torch.autograd.grad(loss, E)
+        head_params = list(heads.parameters()) if heads is not None else []
+        grads = torch.autograd.grad(loss, [E] + head_params, allow_unused=True)
+        grad = grads[0]
+        # head gradients are complete here; scale them like the encoder's so scaler.unscale_ treats all alike
+        s = scaler.get_scale() if scaler.is_enabled() else 1.0
+        for p, g in zip(head_params, grads[1:]):
+            if g is not None:
+                p.grad = g * s
         for ch, st in zip(chunks, states):
             e = chunk_forward([texts[i] for i in ch], st)
             scaler.scale((e * grad[ch]).sum()).backward()
@@ -257,7 +337,14 @@ def main():
         loss = info_nce(q, d, args.scale, n if len(n) else None)
         if len(a):
             loss = loss + args.review_weight * info_nce(a, b, args.scale)
+        if heads is not None:
+            y = cur["y"]
+            cl = 0.5 * (heads.loss(q, y) + heads.loss(d, y))
+            cur["cat"] = cl.item()
+            loss = loss + args.cat_weight * cl
         return loss
+
+    cur = {"y": None, "cat": 0.0}
 
     rng = random.Random(SEED)
     negs, cat_cache, step, t0, best = None, None, 0, time.time(), -1.0
@@ -274,7 +361,7 @@ def main():
             print(f"epoch {epoch}: mined hard negatives ({time.time() - t0:.0f}s)", flush=True)
         cat_cache = None
         model.train()
-        run_loss, n_loss = 0.0, 0
+        run_loss, n_loss, run_cat = 0.0, 0, 0.0
         for batch in make_batches(train, args.batch_size, args.cat_group, rng):
             q_txt, d_txt, n_txt, a_txt, b_txt = [], [], [], [], []
             for i in batch:
@@ -291,6 +378,8 @@ def main():
             if t_train is None:
                 t_train = time.time()
             opt.zero_grad(set_to_none=True)
+            if heads is not None:
+                cur["y"] = y_train[:, batch].to(dev)
             groups = [q_txt, d_txt, n_txt, a_txt, b_txt]
             if args.chunk:
                 loss = cached_step(groups, batch_loss)
@@ -304,6 +393,7 @@ def main():
             sched.step()
             step += 1
             run_loss += loss.item()
+            run_cat += cur["cat"]
             n_loss += 1
             if step == 50:
                 per = (time.time() - t_train) / 50
@@ -311,19 +401,23 @@ def main():
             if args.max_steps and step >= args.max_steps:
                 break
         msg = {"epoch": epoch + 1, "loss": round(run_loss / max(1, n_loss), 4), "min": round((time.time() - t0) / 60, 1)}
+        if heads is not None:
+            msg["cat_loss"] = round(run_cat / max(1, n_loss), 4)
         last = epoch + 1 == args.epochs or (args.max_steps and step >= args.max_steps)
         if val and ((epoch + 1) % args.eval_every == 0 or last):
-            res, cat_cache = evaluate(model, val, item_ids, item_texts, wpr)
+            res, cat_cache = evaluate(model, val, item_ids, item_texts, wpr, heads=heads, vocab=vocab)
             msg.update(res)
             if res["R@10"] > best:
                 best = res["R@10"]
                 model.save(args.out)
                 save_query_format(args.out, wpr)
+                save_heads(args.out)
                 msg["saved"] = True
         print(json.dumps(msg), flush=True)
         history.append(msg)
         if args.resume and not last:
             model.save(last_dir)
+            save_heads(last_dir)
             with open(state_path, "w", encoding="utf-8") as f:
                 json.dump({"epoch": epoch + 1, "best": best, "history": history, "step": step}, f)
         if last:
@@ -331,6 +425,7 @@ def main():
     if not val:
         model.save(args.out)
         save_query_format(args.out, wpr)
+        save_heads(args.out)
     with open(os.path.join(args.out, "train_log.json"), "w", encoding="utf-8") as f:
         json.dump({"args": vars(args), "history": history}, f, indent=1)
     print(f"saved -> {args.out} (best val R@10 {best})", flush=True)
