@@ -1,0 +1,270 @@
+\documentclass[acmsmall,nonacm]{acmart}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage{booktabs}
+\usepackage{multirow}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+
+\begin{document}
+
+\title{Which Product Are These Reviews About?\\Contrastive Bi-Encoders with a One-to-One Prior and a Review Memory}
+\subtitle{DATA304 Final Project, Fall 2026}
+
+\author{Student ID 2022130213}
+\affiliation{%
+  \institution{Korea University}
+  \country{Kaggle team: korea-dt-08}}
+
+\renewcommand{\shortauthors}{2022130213}
+
+\begin{abstract}
+Each query consists of five reviews of one product, and the task is to rank the 50,000 catalog products so that the
+correct one is in the top 10. Our final system scores every catalog product with four fine-tuned bi-encoders
+(MiniLM, MPNet and two RoBERTa-large checkpoints). Two training-free corrections are added to each model's cosine
+similarity: an inverted softmax over the bank of test queries, which encodes the prior that different queries describe
+different products, and a \emph{review memory} that compares a query with the labelled training reviews of each
+product. The four score matrices are combined with weights tuned on a held-out split. The system reaches a public Kaggle
+Recall@10 of \textbf{0.80471}, compared with 0.198 for BM25, 0.357 for off-the-shelf dense retrieval and 0.395 for
+dense retrieval followed by a learning-to-rank cross-encoder. We also report which ideas did not transfer from our
+validation split to the leaderboard and explain why.
+\end{abstract}
+
+\maketitle
+
+%--------------------------------------------------------------------------------------------------
+\section{Problem and Data}
+The catalog contains 50{,}000 products with a title, store, feature list and description. The description is empty
+for 39.7\% of the products. \texttt{train\_gold.json} has 20{,}000 instances of five reviews, each with its product and
+one of 500 category paths. The test set has 19{,}858 unlabelled instances. Five concatenated reviews average 390 words.
+They describe use and experience ([omitted], [omitted]) rather than the catalog's
+specification vocabulary.
+
+\textbf{Validation split.} We hold out 2{,}000 training instances (seed 42) as a validation set (``val''). Because
+every training instance is a different product, val products never appear in the remaining 18{,}000 training
+instances. Section~\ref{sec:val} shows that this is \emph{not} true of the test set, and that this single fact explains
+most of the gaps between val and leaderboard scores.
+
+%--------------------------------------------------------------------------------------------------
+\section{Final Method}
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=7mm, inner sep=3pt},
+  arr/.style={-{Latex[length=2mm]}, thick}]
+\node[box, fill=blue!6] (q) {5 reviews\\(first 50 words each,\\joined by `` | '')};
+\node[box, fill=blue!6, below=6mm of q] (p) {product metadata\\(title, store,\\features, description)};
+\node[box, fill=orange!10, right=8mm of q, yshift=-6.5mm, minimum width=30mm] (enc) {4 fine-tuned bi-encoders\\B MiniLM-L6 \;\; D MPNet\\E, F RoBERTa-large};
+\node[box, right=8mm of enc, yshift=10mm, minimum width=36mm] (cos) {$\cos(q, m_i)$\\query vs.\ product text};
+\node[box, right=8mm of enc, minimum width=36mm] (is) {$-\frac{\alpha}{\beta}\log\sum_{q'}e^{\beta\cos(q', m_i)}$\\inverted softmax (test bank)};
+\node[box, right=8mm of enc, yshift=-10mm, minimum width=36mm] (mem) {$+\lambda(\cos(q, r_i)-\tau)$\\review memory (train products)};
+\node[box, fill=green!8, right=6mm of is, minimum width=22mm] (ens) {weighted sum\\$0.3s_B{+}0.3s_D$\\$+0.2s_E{+}0.2s_F$};
+\node[box, fill=green!15, right=5mm of ens] (out) {top-10\\product IDs};
+\node[box, fill=gray!8, below=4mm of mem, minimum width=36mm, font=\scriptsize] (tg) {train\_gold reviews $r_i$ of 20k products};
+\draw[arr] (q) -- (enc); \draw[arr] (p) -- (enc);
+\draw[arr] (enc) -- (cos.west); \draw[arr] (enc) -- (is.west); \draw[arr] (enc) -- (mem.west);
+\draw[arr] (tg) -- (mem);
+\draw[arr] (cos.east) -- (ens); \draw[arr] (is.east) -- (ens); \draw[arr] (mem.east) -- (ens);
+\draw[arr] (ens) -- (out);
+\node[draw, dashed, rounded corners, fit=(cos)(is)(mem), inner sep=3pt, label={[font=\scriptsize, yshift=-1mm]above:per model $m$: score $s_m$}] {};
+\end{tikzpicture}%
+}
+\caption{Framework of the final solution. Every model embeds the query and all 50{,}000 products. Its cosine scores are
+corrected by the inverted softmax and the review memory, and the four corrected score matrices are summed with fixed
+weights. Hyper-parameters: $\beta=20$, $\alpha=0.5$, $\lambda=0.5$, $\tau=0.48$.}
+\label{fig:framework}
+\end{figure}
+
+Figure~\ref{fig:framework} shows the pipeline. Each component is described below with the reason it was added.
+
+\textbf{Bi-encoders rather than a cross-encoder.} A bi-encoder embeds the query and each product independently, so
+all 50{,}000 products can be scored exactly, and the error is never limited by a first-stage candidate list. Our early
+systems used a reranking cross-encoder on top of candidates. Every one of them was bounded by the candidate generator:
+BM25 top-50 contained the gold product only 37.8\% of the time. Fine-tuning the bi-encoder itself moved the score far
+more than any reranker (Table~\ref{tab:results}).
+
+\textbf{Inverted softmax over the test bank.} Different test instances describe different products (as in training,
+where all 20{,}000 products are distinct). In high-dimensional embedding spaces a few ``hub'' products are the nearest
+neighbour of many queries; at most one of those queries can be correct. We therefore subtract from each product's
+score a soft count of how close \emph{all} test queries are to it:
+\[ s_m(q,i) = \cos(q,m_i) - \tfrac{\alpha}{\beta}\log\textstyle\sum_{q'\in\mathcal{Q}_{\text{test}}}\exp(\beta\cos(q',m_i)). \]
+This uses only unlabelled test reviews, which the assignment allows. On val it adds about 2pp (MiniLM: 0.6275 to 0.647);
+on Kaggle the same model reached 0.669.
+
+\textbf{Review memory.} For the 20{,}000 training products we also have five reviews written by real customers. Their
+language is far closer to a query's language than the product's metadata is. For these products we add
+$\lambda(\cos(q,r_i)-\tau)$, where $r_i$ is the embedding of the product's training reviews. $\tau$ is a threshold, so
+that only clearly similar review sets raise the score. Leaderboard scores (Section~\ref{sec:val}) imply that roughly
+half of the test products also have a training instance, which makes this the largest single post-hoc gain
+(+4.5pp for MiniLM, Table~\ref{tab:results}).
+
+\textbf{Ensemble of different backbones.} The four models are a small (MiniLM-L6, 22M), a base (MPNet, 110M) and a
+large (RoBERTa, 355M) encoder; F is E trained for four more epochs. Errors of different architectures are only partly
+correlated, so a weighted sum of their corrected scores helps. Weights were chosen by a grid search on val
+(Section~\ref{sec:results}).
+
+All pretrained checkpoints (\texttt{sentence-transformers/all-MiniLM-L6-v2}, \texttt{all-mpnet-base-v2},
+\texttt{all-roberta-large-v1}) were checked against their model cards. Their training collections (Reddit, S2ORC,
+WikiAnswers, PAQ, Stack Exchange, MS MARCO, and others) contain no Amazon data. The cross-encoders we tried were trained
+on MS MARCO only. No external data and no LLM API were used.
+
+%--------------------------------------------------------------------------------------------------
+\section{Training Process}
+
+\textbf{Input preparation.} A query is the five reviews, each clipped to its first 50 words and joined with `` | '' in
+a single sequence (maximum 384 tokens). Clipping each review, instead of truncating the concatenation, keeps all five
+reviews visible: concatenating whole reviews silently dropped reviews 3--5 for a 256-token model. A product is its title,
+store, features and description concatenated. Only review text is used; rating, votes and timestamps are ignored.
+
+\textbf{Objective.} We train with a symmetric InfoNCE loss with scale $s=20$. For a batch of $B$ (query, product)
+pairs with normalised embeddings $q_j, p_j$:
+\[ \mathcal{L}_{qp} = \tfrac{1}{2}\Big[\mathrm{CE}\big(s\,q_j^\top [p_1..p_B, h_1..h_B],\, j\big) + \mathrm{CE}\big(s\,p_j^\top[q_1..q_B],\, j\big)\Big], \]
+where the other products of the batch are in-batch negatives and $h_k$ are mined hard negatives. This listwise softmax
+loss is the learning-to-rank objective applied to the retriever: it ranks the gold product above all other candidates.
+
+\textbf{Strategies that improve matching.}
+\begin{itemize}
+\item \emph{Category-aware batches.} Training instances of the same leaf category (500 categories) are grouped eight
+at a time into the same batch, so in-batch negatives are similar products. Recall@10 is decided by exactly these
+confusions (e.g.\ two shower curtains), not by a shower curtain against a spatula.
+\item \emph{Hard negatives re-mined during training.} Before chosen epochs the \emph{current} model retrieves the top
+30 products of each training query, and one non-gold product is added as a negative. The negatives therefore follow
+what the model still confuses.
+\item \emph{Review augmentation.} Each epoch shuffles the order of the five reviews and sometimes uses a random 50-word
+window instead of the first 50 words, so long training runs do not see the same text again.
+\item \emph{Review-to-review loss.} The five reviews of a training product are split 3/2, and a second InfoNCE term
+pulls the two halves together (weight 1.0). This teaches the encoder the query-to-review matching that the review
+memory relies on; with it, the memory helps seen products without hurting unseen ones.
+\item \emph{Gradient cache.} Large batches give more negatives but do not fit in GPU memory for large encoders. We embed
+the whole batch without gradients, compute the gradient of the loss with respect to the embeddings, then re-encode in
+chunks and back-propagate that gradient. Dropout uses the same random state in both passes. Memory then depends on the
+chunk size (12 for RoBERTa-large), so a batch of 64 fits on one 24\,GB NVIDIA L4. Mixed precision (fp16) is used.
+\end{itemize}
+
+\textbf{Schedule.} AdamW (weight decay 0.01), learning rate $2\times10^{-5}$ with 6\% linear warm-up and linear decay. B: MiniLM, 8 epochs, batch 64.
+C/D: MPNet, 2 epochs at batch 16 (C), then 6 more at batch 64 (D). E: RoBERTa-large, 4 epochs, batch 64; F: E for 4
+more epochs. Training times on the L4 were 25\,min (B), 2.4\,h (D), 2.8\,h (E) and 2.9\,h (F). All seeds (Python,
+NumPy, PyTorch, CUDA) are fixed to 42. After training, embeddings are exported once, and all scoring, tuning and
+ensembling run on CPU.
+
+%--------------------------------------------------------------------------------------------------
+\section{Experimental Results}\label{sec:results}
+
+\begin{table}[t]
+\caption{Recall@10 on our validation split (2{,}000 unseen products, no memory available) and on the public Kaggle
+leaderboard. ``IS'' = inverted softmax; ``mem'' = review memory. Grey rows were tried and rejected.}
+\label{tab:results}
+\footnotesize
+\begin{tabular}{@{}llcc@{}}
+\toprule
+& Method & val & Kaggle \\
+\midrule
+\multirow{1}{*}{Lexical} & BM25 (\texttt{bm25s}, metadata vs.\ 5 reviews) & 0.1825 & 0.1981 \\
+\multirow{1}{*}{Dense} & \texttt{all-MiniLM-L6-v2}, off the shelf & 0.3440 & 0.3569 \\
+\midrule
+\multirow{4}{*}{Learning to rank} & BM25 top-50 + cross-encoder (pointwise BCE) & 0.2895 & 0.3229 \\
+& Dense top-30 + cross-encoder (pointwise BCE) & 0.3770 & 0.3951 \\
+& Fine-tuned bi-encoder top-100 + cross-encoder, rank fusion & 0.6355 & 0.6513 \\
+& \quad listwise-loss cross-encoder retrained on these candidates & 0.6265 & -- \\
+\midrule
+\multirow{2}{*}{Fine-tuned retriever} & First fine-tuned bi-encoder (MiniLM, 3 epochs, static negatives) & 0.5730 & 0.5776 \\
+& B: v7 recipe (Section 3), MiniLM & 0.6275 & -- \\
+\midrule
+\multirow{4}{*}{Ablation (arm B)} & B + IS & 0.6470 & 0.6691 \\
+& B + IS + mem ($\tau=0.60$) & -- & 0.6823 \\
+& B + IS + mem ($\tau=0.52$) & -- & 0.7101 \\
+& B + IS + mem ($\tau=0.48$) & -- & 0.7140 \\
+\midrule
+\multirow{2}{*}{Model size} & C: MPNet (2 epochs) + IS & 0.6905 & 0.7114 \\
+& C + IS + mem & -- & 0.7451 \\
+\midrule
+\multirow{5}{*}{Ensembles (IS + mem)} & B + C & 0.7145 & 0.7713 \\
+& B + D & 0.7320 & 0.7869 \\
+& B + C + D & 0.7285 & 0.7868 \\
+& B + D + E & 0.7520 & 0.8018 \\
+& \textbf{B + D + E + F (final)} & \textbf{0.7535} & \textbf{0.8047} \\
+\midrule
+\multirow{3}{*}{Rejected} & \color{gray} ``Exclude train products'' (fine-tuned bi-encoder) & \color{gray}0.6545 & \color{gray}0.3184 \\
+& \color{gray} Sparse Sinkhorn (iterated IS) on B+D+E, 1 / 2 iterations & \color{gray}0.82 & \color{gray}0.79 / 0.76 \\
+& \color{gray} B+D+E + BM25 score fusion & \color{gray}0.752 & \color{gray}-- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:results} lists all leaderboard submissions that matter for the comparison. The required baselines
+behave as expected. BM25 is weak (0.198) because reviews and catalog text share little vocabulary. An off-the-shelf
+sentence encoder almost doubles it (0.357). A learning-to-rank cross-encoder fine-tuned with hard negatives improves
+dense retrieval (0.395) but cannot recover products missing from its candidate list. Two cross-encoder variants did
+not beat the strong retriever: a listwise-loss retrain (val 0.6265 vs.\ 0.6355) and a reranker on the final
+ensemble's candidates, which never produced usable results.
+
+The largest gains come from three sources. (1) \emph{Training the retriever}: the v7 recipe (category batches,
+re-mined negatives, augmentation, review loss) lifts MiniLM from 0.573 to 0.6275 on val. Moving to MPNet adds another
+6pp, and only 2 epochs were needed. (2) \emph{The review memory}: +4.5pp on Kaggle for B. Lowering $\tau$ from 0.60 to
+0.48 kept helping, and the curve flattens below 0.48 (0.7452 at $\tau=0.44$ vs.\ 0.7451 at $0.48$ for C).
+(3) \emph{Ensembling different backbones}: B+D gains 1.7pp on val over D alone (0.715) and B+D+E another 2pp. In
+contrast, ensembling a model with its own continuation adds little: C on top of B+D gives 0.7868 vs.\ 0.7869, and F
+adds 0.3pp to B+D+E. The weights for the final ensemble were the second-best point of a 0.1-step grid on val (0.7535;
+best 0.754). We kept the less skewed weights because the two differ by one query in 2{,}000.
+
+%--------------------------------------------------------------------------------------------------
+\section{When Validation Misleads}\label{sec:val}
+Without post-processing, val and Kaggle moved together for every method (Kaggle 0.005--0.03 higher). Two ideas broke
+this pattern, and both point to the same cause.
+
+\emph{Excluding training products.} Since val products never occur in the training split, removing the 20{,}000
+training products from the candidate list raised val by 8pp. On Kaggle the same model fell from 0.578 to 0.318.
+Roughly 45\% of correct test answers were removed, which means about half of the test products \emph{do} have a training
+instance. This finding motivated the review memory, which turned the same fact into our largest post-hoc gain.
+
+\emph{One-to-one assignment.} Iterating the inverted softmax into a Sinkhorn normalisation over the top-400 candidates
+raised val from 0.752 to 0.82 over a broad range of settings, with both val halves in agreement. Yet the Kaggle score
+fell to 0.79 with one iteration and 0.76 with two. Applying the normalisation before the memory term (0.796) did not
+help either. On val every gold product is ``new'' while half of the test golds are training products with strong
+memory scores, so a stronger one-to-one constraint redistributes test predictions in a way val cannot measure. Our
+rule became: model improvements may be selected on val, but post-processing must be confirmed on the leaderboard.
+
+%--------------------------------------------------------------------------------------------------
+\section{Case Study and Discussion}
+We inspected the final ensemble on val (scores without memory). 311 of the 2{,}000 queries are confident successes
+(gold ranked first with a margin above 0.08). 260 are near misses (gold at rank 11--30), and only 28 are far misses
+(rank above 200).
+
+\textbf{Success: a shower curtain (TR00577).} The reviews mention [omitted], [omitted], [omitted] and
+[omitted] size that was hard to find. The gold product's title is ``Gypsy 84 Cream Shower Curtain \dots\ Shabby Chic
+Ruffled Fabric'', and it is ranked first with a margin of 0.11 over another cream ruffled curtain. The tropical shower curtain in
+the assignment's Figure~1 is matched the same way, through design words in its reviews. \emph{A tropical floral pattern
+of hibiscus-like blooms and greenery brings soft, natural colours and a vacation-like feeling into the bathroom, so the
+space feels calm and resort-like rather than purely functional, which the reviewers describe as ``serene''.}
+
+\textbf{Success: a spatula (TR03207).} One reviewer writes [omitted]. Together with
+[omitted] and [omitted], this rare material word identifies the Ram-Pro melamine turner even though the other
+four reviews are complaints ([omitted], [omitted]) that fit almost any utensil. Specific, uncommon attributes
+(material, size, brand, design) are what the fine-tuned encoders rely on.
+
+\textbf{Failure: a saucepan (TR04729, gold at rank 11).} The top predictions are other Circulon pans (a 1.5-quart
+covered saucepan and an ``Everything Pan''). The reviews name the brand and [omitted], but not the straining lid or
+3-quart size that distinguish the gold. Many failures are \emph{same-brand or same-line variants}. The text needed to
+separate them is often missing from all five reviews, so no text-only model can resolve them.
+
+\textbf{Failure: a lunch bag (TR11302, rank 18) and a coffee table (TR00413, rank 380).} The lunch-bag reviews are
+generic ([omitted], [omitted], [omitted]), and dozens of insulated lunch bags match equally well. The
+coffee-table reviews discuss delivery and assembly rather than features, and the model ranks end tables with shelves
+first. These are cases where reviews describe the \emph{experience} rather than the \emph{product}.
+
+\textbf{Limitations and insights.} (1) Most remaining errors are near misses among near-duplicate products. A
+fine-grained reranker would be the natural next step, but our cross-encoder attempts did not beat the strong
+retriever. (2) The review memory works only for products seen in training. For new products the model must match
+experience language to specification language, which is where val (unseen products only) stays at 0.75. (3) Signals
+that cannot be validated offline, such as the share of test products seen in training, must be estimated from
+leaderboard behaviour. We used this only to set $\tau$, and fixed it after two neighbouring settings scored the same.
+
+%--------------------------------------------------------------------------------------------------
+\section{Reproducibility}
+The repository contains the full pipeline (\texttt{run\_pipeline.sh}: split, training of B, C, D, E, F, embedding
+export, ensemble). Every stage is skipped when its output exists. With the released embeddings, the final stage
+reproduces the submitted file byte for byte on a CPU in about 10 minutes.
+
+\end{document}
