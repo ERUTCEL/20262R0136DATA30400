@@ -157,12 +157,55 @@ Up-to-date tables live in `RESULTS.md`.
 - Larger bi-encoder `all-mpnet-base-v2`: planned. `ms-marco-MiniLM-L-12-v2`
   rejected: same MS MARCO score as L6 (74.31 vs 74.30 NDCG@10) at half speed.
 
+### 2.10 v7 bi-encoder recipe (`src/biencoder_v7.py`) and the final ensemble
+- Custom contrastive loop: symmetric InfoNCE (scale 20), same-category batches
+  (8 instances per fine category), one hard negative re-mined with the current
+  model, review augmentation (shuffled order, random 50-word windows),
+  review<->review loss (3 vs 2 reviews of a product), gradient cache so large
+  encoders train at batch 64 on a 24 GB L4.
+- Arms (val R@10 with inverted softmax): B MiniLM 0.647, D MPNet 0.715,
+  E RoBERTa-large 0.709, F = E continued 0.7065.
+- Inverted softmax over the test query bank (beta 20, alpha 0.5): one-to-one
+  prior, B 0.6275 -> 0.647 on val, Kaggle 0.669.
+- Train-review memory (lam 0.5, tau 0.48): Kaggle 0.669 -> 0.714 for arm B.
+- Ensembles (val / Kaggle): B+C 0.7145 / 0.77127, B+D 0.732 / 0.78688,
+  B+D+E 0.752 / 0.80179, **B+D+E+F 0.7535 / 0.80471 (final)**.
+  Ensembling different backbones helps; continued checkpoints of the same
+  backbone (C with D) add little.
+
+### 2.11 Negative results after the final recipe (for the discussion)
+- Cross-encoder reranker over the ensemble top-50 (`src/rerank_ce.py`,
+  ms-marco-electra-base, listwise): the run failed on SageMaker; not used.
+- Sparse Sinkhorn (iterated inverted softmax): val 0.752 -> 0.82, Kaggle
+  0.796-0.76 (worse). Claim post-processing: written, not scored.
+- BM25 fused into the ensemble: val unchanged (0.752 at best).
+- Lesson: val products never have a train instance while ~half of test
+  products do, so one-to-one post-processing tuned on val does not transfer;
+  model improvements (training, ensembling) moved val and Kaggle together.
+
+### 2.12 Case study material
+`analysis/case_study.py` -> `analysis/case_study.txt` (val, final ensemble, no
+memory): 311 confident successes, 260 near misses (gold rank 11-30), 28 far
+misses (rank > 200) out of 2,000.
+- Success TR00577 (shower curtain): "shabby chic", "ruffle", "84-inch",
+  "cream" in the reviews match title/features of the gold I19498; margin 0.11.
+- Success TR03207 (spatula): "Melamine" (rare, specific word) plus "pancake",
+  "large surface" identify Ram-Pro melamine turner I49572.
+- Near miss TR04729 (saucepan, rank 11): top-1/2 are other Circulon pans;
+  reviews say brand and "saucepan" but not the straining lid/3 quart detail
+  -> same-brand variant confusion.
+- Near miss TR11302 (lunch bag, rank 18): reviews are generic ("spacious",
+  "durable", "compartments"); dozens of insulated lunch bags fit equally.
+- Far miss TR00413 (coffee table, rank 380): predictions are end tables with
+  shelves; reviews talk about assembly, not the distinguishing features.
+
 ## 3. Setup / reproducibility details
 - Seeds: `random`, `numpy`, `torch`, `torch.cuda` = 42 (`config.set_seed`).
 - GPU: AWS SageMaker notebook, 1x NVIDIA L4 (24 GB), fp16.
-- Model provenance (honor code): `all-MiniLM-L6-v2` and `all-mpnet-base-v2`
-  list 32 training datasets, none from Amazon; `ms-marco-MiniLM-L-6/L-12`
-  trained on MS MARCO only.
+- Model provenance (honor code): `all-MiniLM-L6-v2`, `all-mpnet-base-v2` and
+  `all-roberta-large-v1` list their training datasets on the model cards, none
+  from Amazon (re-checked 2026-12-03); `ms-marco-MiniLM-L-6/L-12` and
+  `ms-marco-electra-base` trained on MS MARCO only.
 - No LLM API calls.
 
 ## 4. Still to produce for the report
