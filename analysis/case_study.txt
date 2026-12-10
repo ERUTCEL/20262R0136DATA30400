@@ -1,0 +1,89 @@
+val R@10 0.7535; confident successes 311, near misses (rank 11-30) 260, far misses (rank > 200) 28
+
+=== SUCCESS: TR18668  gold rank 1  category Home Décor Products > Candles & Holders > Candleholders > Candelabras
+  review 1: [omitted]
+  review 2: [omitted]
+  review 3: [omitted]
+  review 4: [omitted]
+  review 5: [omitted]
+  GOLD  I10710: TCDesignerProducts Plastic Crystal Chandelier Centerpiece, 10.8 Inches High, 4 Candelabra Arms, 4 Battery Operated LED Candles Anderson's Plastic Crystal Chandelier Centerpiece measures 10.8 inches high (plastic chandelier) Centerpiece features a silver base, four candelabra arms, light-catching hanging crystal prisms and four yellow flicker LED battery-operated
+  top1 I10710 (0.202) *: TCDesignerProducts Plastic Crystal Chandelier Centerpiece, 10.8 Inches High, 4 Candelabra Arms, 4 Battery Operated LED Candles Anderson's Plastic Crystal Chandelier Centerpiece measures 10.8 inches high (plastic chandelier) Centerpiece features a silver base, four candelabra arms, light-catching hanging crystal prisms and four yellow flicker LED battery-operated
+  top2 I37141 (0.085): The Dreidel Company Flicker Flame Shaped Menorah Light Bulbs, E12 Replacement Bulbs, Dances with a Flickering Orange Glow, 1 Watt, 120 Volt (10-Pack) The Dreidel Company Package includes 10 Flickering Flame Shaped bulbs that have a soft orange glow which create an effect of a
+  top3 I15034 (0.083): REDUCTUS Halloween Decorations - 12PCS Floating Candles Halloween with Remote Control- Hanging Candles for Harry Poter/Witch Indoor Halloween Decor Chrismas Party Supplies(NO DIY) REDUCTUS [ Magic "Floating Candles"] Realistic warm yellow flame flicks softly and gently. Like a real wax candle. These led floating candles
+
+=== SUCCESS: TR00577  gold rank 1  category Bath > Bathroom Accessories > Shower Curtains, Hooks & Liners > Shower Curtains
+  review 1: [omitted]
+  review 2: [omitted]
+  review 3: [omitted]
+  review 4: [omitted]
+  review 5: [omitted]
+  GOLD  I19498: Gypsy 84 Cream Shower Curtain LORRAINE HOME FASHIONS Polyester High style and great quality Modern design with classic technique Machine Care 100% Polyester 70Wx84L Gypsy Shabby Chic Ruffled Fabric Shower Curtain 100% polyester Crinkled semi-sheer voile machine washable and Line dry size: 70" x 72"
+  top1 I19498 (0.300) *: Gypsy 84 Cream Shower Curtain LORRAINE HOME FASHIONS Polyester High style and great quality Modern design with classic technique Machine Care 100% Polyester 70Wx84L Gypsy Shabby Chic Ruffled Fabric Shower Curtain 100% polyester Crinkled semi-sheer voile machine washable and Line dry size: 70" x 72"
+  top2 I31162 (0.191): Beige Farmhouse Shower Curtain with A Ruffle Hem, Cream Linen Shower Curtain for Bathroom,Natural,72"x72" Awellife 【Elegant Style】Add a romantic feel to your bathroom with this elegant shower curtain. It compements traditional,contemporary ,modern,country and rustic decors. 【Elaborately Crafted】This shabby chic shower curtain is crafted from soft
+  top3 I46064 (0.178): VCNY Home Heavy Duty Luxurious Shabby Gypsy Ruffled Fabric Shower Curtain (Aqua) VCNY Home Polyester shower curtain
+
+=== SUCCESS: TR03207  gold rank 1  category Kitchen & Dining > Kitchen Utensils & Gadgets > Cooking Utensils > Spatulas
+  review 1: [omitted]
+  review 2: [omitted]
+  review 3: [omitted]
+  review 4: [omitted]
+  review 5: [omitted]
+  GOLD  I49572: Ram-Pro Melamine Hard Plastic Turner Heat-Resistant Rubber Large Handle with Hole Jumbo Heavy Duty Kitchen Utensils for Cooking Flipping Fish Pancake Eggs Solid Black Spatula Pack of 2 RamPro ✓The ergonomic spatulas have useful task-oriented shapes and feature a non-slip design on the handle. The
+  top1 I49572 (0.306) *: Ram-Pro Melamine Hard Plastic Turner Heat-Resistant Rubber Large Handle with Hole Jumbo Heavy Duty Kitchen Utensils for Cooking Flipping Fish Pancake Eggs Solid Black Spatula Pack of 2 RamPro ✓The ergonomic spatulas have useful task-oriented shapes and feature a non-slip design on the handle. The
+  top2 I42975 (0.169): Flexible Turner Spatula, 6 Inch in Diamter Luciano Perfect for pancake, eggs, burgers, Fish & more Flexible edge glides easily beneath foods Dimention : 5-7/8' x 6-3/8" Overall lenght 13 inches This Turners have thin, flexible edges that glide easily beneath all foods and are
+  top3 I43635 (0.141): Norpro NOR-9107R MELAMINE LADLE, RED, 10-1/2-Inch Norpro Dishwasher safe Heat resistant Melamine is resistant to scratches, and stains Not intended for use in microwave Melamine is an excellent choice if the tool you're using will be in contact with non-stick cookware. Kind to non-stick, yet
+
+=== FAILURE (near miss): TR11302  gold rank 18  category Kitchen & Dining > Storage & Organization > Travel & To-Go Food Containers > Lunch Bags
+  review 1: [omitted]
+  review 2: [omitted]
+  review 3: [omitted]
+  review 4: [omitted]
+  review 5: [omitted]
+  GOLD  I00150: CCidea Lunch Box for Men Women Adults, Portable Insulated Lunch Bag for Office Work Picnic, Reusable Small Bento Lunch Box (Gray) CCidea MATERIAL SAFE -100% non-toxic, no BPA, the lunch box is made of 302D Dragon PVC Fabric, the middle is pearl cotton and the
+  top1 I14594 (0.183): Foundry by Fit + Fresh, Promenade Insulated Lunch Bag for Men & Women, Includes a 2-Cup Meal Prep Container, Adult Lunch Box or Mini Cooler, Perfect for Work, Picnics & More, Black Fit & Fresh LARGE CAPACITY: Measuring at 8" x 6" x 10", this
+  top2 I03048 (0.182): Insulated Lunch Bag with Dual Compartment, Leak Proof Liner Cooler Bag with Adjustable Shoulder Strap, Water-Resistant Lunch Box for Office/Picnic/Hiking/Beach (Style A-Indigo) FANCYOUT ★【Dual Storage Compartment】-- Top Compartment for non-leaking items like fruit, snacks;it can keep them fresh. Bottom Compartment is perfect for cooling drinks,
+  top3 I10174 (0.179): Homecube Lunch Bag Insulated Lunch Box Wide Open Lunch Tote Bag with Pockets Large Capacity Multi-Function for Women Men Dark Grey Homecube 【Insulated Lunch Bag】: This tote lunch bag is made of high density oxford cloth and food grade insulated material. It can storage warm
+
+=== FAILURE (near miss): TR04729  gold rank 11  category Kitchen & Dining > Cookware > Pots & Pans > Saucepans
+  review 1: [omitted]
+  review 2: [omitted]
+  review 3: [omitted]
+  review 4: [omitted]
+  review 5: [omitted]
+  GOLD  I10286: Circulon Momentum Stainless Steel Sauce Pan/Saucepan with Straining and Lid, 3 Quart, Silver Circulon VERSATILE STRAINING SAUCEPAN: 3-Quart Straining Saucepan with Lid is perfect for pastas, steamed veggies, sauces, and more INNOVATIVE STRAINING LID: The shatter-resistant glass lid locks in heat and moisture and the
+  top1 I24966 (0.237): Circulon Infinite Hard Anodized Nonstick 1.5-Quart Covered Saucepan Circulon Patent pending stainless steel base is suitable for all stoves including induction and glass top. Stainless steel fully encapsulates an even heating aluminum core. Unique stainless steel lid locks in place for easy and safe straining
+  top2 I03505 (0.226): Circulon Total Nonstick 11-Inch Everything Pan Circulon It's more than just a nonstick. A combination of an improved Hi-Low wave technology and the most advanced nonstick formula available. Lab tests prove its #1 for durability and food release, outlasting all other nonsticks - guaranteed! Heavy
+  top3 I42298 (0.206): Circulon Contempo Stainless Steel Nonstick 12.5-Inch Covered Deep Skillet Circulon The total food release system of hi-low wave technology and dupont autograph nonstick provides extraordinary food release and exceptional durability, making the nonstick safe for use with metal utensils Dishwasher safe for convenience The comfortable
+
+=== FAILURE (near miss): TR09458  gold rank 20  category Home Décor Products > Candles & Holders > Candles > Candle Sets
+  review 1: [omitted]
+  review 2: [omitted]
+  review 3: [omitted]
+  review 4: [omitted]
+  review 5: [omitted]
+  GOLD  I38301: Scented Candles Gifts for Women,12 Pack Candles for Home Scented, Aromatherapy Candle Gifts Set for Christmas Day, Birthday, Mothers Day, Valentine's Day (Ham) BHYFOCUS ✅12 Pack Scented Candles Set —Scented candles set gifts for have 12 kinds of different scents, rose champagne, lavender, watermelon sorbet,
+  top1 I07231 (0.186): Candlium Scented Candles Gift Set (Lavender, Rose,Peppermint,Grapefruit,Lemongrass,Orange) Soy Wax Tin Candles, Natural Fragrance Candles for Stress Relief and Aromatherapy Ca(Scented Candles, 12 Pcs) Candlium 12 FRAGRANCES-Lavender, Rose,Vanilla,Amber Musk,Lemongrass,Orange. They are an impressively fresh scent, perfect combination to create a more calm and more relaxed mood.
+  top2 I31173 (0.175): Set of 16 Small Scented Candles Soy Wax Aromatherapy Candles 2.5 OZ Portable Tin Candles with Lid, Relaxation Gifts Basket for Mother, Women, Friends and Coworkers LKOQO Perfumes for Women - This bath and body works candle gift set includes 16 tins of Jar candle:Jasmine,
+  top3 I30027 (0.173): Ahyiyou 16 Pack Constellations Scented Candle Gift Set, Long Lasting Aromatherapy Candle, Soy Wax Travel Tin Jar Candles for Stress Relief, Ideal Home Decorations for Christmas Ahyiyou 🔥【Special Constellations Scented Candles】 Not only 16 copyright-protected zodiac designs but also 16 different natural scents for you
+
+=== FAILURE (far miss): TR03521  gold rank 239  category Home Décor Products > Window Treatment Hardware > Window Rods > Single Rods
+  review 1: [omitted]
+  review 2: [omitted]
+  review 3: [omitted]
+  review 4: [omitted]
+  review 5: [omitted]
+  GOLD  I34518: Exquisite Allure Curtain Rod, 86-120 In, Black, Metal Cafe Rod Window Treatment Rod Drapery Rod gb Home Collection STYLISH: Beautify your indoor living space with these elegant cafe rods. A symmetric finish and classic look serves as a very attractive window treatment option. EXCEPTIONAL DESIGN:
+  top1 I19617 (0.131): Amazon Basics 1-Inch Curtain Rod with Cap Finials - 72 to 144 Inch, Nickel Amazon Basics Adjustable-length curtain rod in Nickel extends from 72 to 144 inches 1-inch rod diameter capable of handling heavier fabrics; can hold up to 22 pounds Decorative cap finials on
+  top2 I09093 (0.122): MERIVILLE 1-Inch Diameter Nathan End Cap Single Window Treatment Curtain Rod, 84-Inch to 120-Inch, Royal Gold MERIVILLE STURDY AND DURABLE: Meriville 1” diameter Nathan end cap adjustable curtain rods are made of metal so you know they will last. COMPLETE WINDOW ROD SET: Includes rods,
+  top3 I33991 (0.108): Ycolnaefllr 1 Inch Diameter Double Curtain Rod Set for Windows Double Window Treatment Curtain Rod Heavy Duty Adjustable from 36 to 72 Inch, Resin Finials with Curtain Holdbacks,Weathered White Ycolnaefllr Adjustable Length - Double Curtain Rod set could extend from 36 to 72 Inches; which
+
+=== FAILURE (far miss): TR00413  gold rank 380  category Furniture > Living Room Furniture > Tables > Coffee Tables
+  review 1: [omitted]
+  review 2: [omitted]
+  review 3: [omitted]
+  review 4: [omitted]
+  review 5: [omitted]
+  GOLD  I40531: VASAGLE Coffee Table for Living Room, 2-Tier Cocktail Table, Center Table with Mesh Shelf, Steel Frame, Adjustable Feet, Industrial Style, Rustic Brown and Black ULCT61X VASAGLE [Industrial Design]: Featuring a rustic brown surface, black steel frame, and eye-catching metal mesh accent, this coffee table with
+  top1 I45881 (0.136): Roundhill Furniture Perth Contemporary Round End Table with Shelf, Espresso Roundhill Furniture Round Birch wood veneer Top with wide display space Additional shelf underneath provides ample space Rich Espresso Finish fits into any of your room decor. Matching Coffee table available in the "Perth" collection
+  top2 I35246 (0.134): LONYKE Round Farmhouse End Table with Storage Shelf, French Country Accent Side Table Rustic Grey, Dinning or Living Room, Small Spaces, Modern, Vintage Grey Finish LONYKE ✅【Unique Design】The round table structure has smooth lines and a smooth and thick surface.thick edge top resting delectably on
+  top3 I43455 (0.126): Flash Furniture Hampstead Collection Coffee Table - Modern White Finish Coffee Table - Crisscross Brushed Gold Frame Flash Furniture MULTIPURPOSE TABLE: Ideal for use as a centerpiece or accent table to hold drinks, snacks, books, or decorative items MODERN DESIGN: Beautiful blend of engineered wood
