@@ -58,6 +58,9 @@ for s in range(0, N, CH):
     p = np.argpartition(-snon, 10, 1)[:, :10]
     NI[s : s + CH] = p; NS[s : s + CH] = np.take_along_axis(snon, p, 1)
 print(f"scored ({time.time() - t0:.0f}s)", flush=True)
+if os.environ.get("DUMP"):   # per-query top-50 train products and their scores, for pseudo pairs
+    np.savez(os.environ["DUMP"], MI=MI, MS=MS, mem_ids=np.array(mem_ids), qids=np.array(qids))
+    print("dumped", os.environ["DUMP"], flush=True)
 flat = MI.ravel()
 for name, beta, alpha in VARIANTS:
     L = (beta * MS).ravel()
