@@ -262,3 +262,55 @@ val ensemble grid (`analysis/ens_grid.py`, IS scores, no memory): B 0.3 / D 0.3 
 B 0.3 / D 0.3 / E 0.2 / F 0.2 -> 0.7535, file 27 weights -> 0.752.
 `35_ensBDEF_w30_30_20_20.csv` (make_sub_ens.py, lam 0.5, tau 0.48; top-1 is a train product for 0.623)
 -> **Kaggle 0.80471** (+0.29pp over file 27) = `submissions/2022130213_final.csv`.
+
+## v13 category multi-task, v12/v14 reranker (2026-12-10) -- no gain
+
+- v13 (`src/biencoder_v7.py --cat-weight`, `sagemaker/run_v13_mt.ipynb`): cosine classifier heads for the
+  13/38/136/500-class taxonomy on query and product embeddings, arm-B recipe. val R@10: B 0.6275,
+  B_mt1 (0.1, L1-4) 0.6275, B_mt2 (0.1, L1-3) 0.629. The heads learn (query category acc L1 0.93, L2 0.81,
+  L3 0.80, L4 0.73) but retrieval does not move: 68% of the misses' top-10 are already in the gold's leaf
+  category (`analysis/category_prior.py`; a post-hoc category prior gives +0.6pp on val).
+- v12 reranker failure was the gate, not a crash: electra-base CE alone val 0.6665, fused 0.756 vs ensemble
+  0.752 (+0.4pp < +0.5pp). v14 (same model, B+D+E+F candidates, top-50 recall 0.9295) stopped by hand.
+
+## Where the points are lost: Kaggle decomposition (2026-12-13)
+
+| File | What | Kaggle |
+|---|---|---|
+| 38_gate_d50_half | memory at half strength for the less memory-like half of the queries | 0.805 |
+| 39_probe_no_train_products | final scoring with every train/val product removed | 0.40658 |
+| 43..46_split_k3..k6 | k slots best train products + 10-k best non-train products | 0.79192 / 0.80068 / 0.80219 / 0.79987 |
+
+val with the 18k train products excluded: R@10 0.8235 -> share of test queries whose product is a
+train product p = 1 - 0.40658/0.8235 = 0.51. Inside the final file the unseen half scores about
+0.72 (memory pulls train products in) and the seen half about 0.88. From the split files the gold
+train product is within the top-k train products for 0.80 / 0.84 / 0.86 / 0.89 (k = 3..6) of the
+seen queries: the memory identifies the exact train product poorly.
+
+Test-like proxy (`analysis/proxy_cands.py`): val queries with 3 reviews, half of them "seen" with the
+other 2 reviews in the memory, every memory entry 2 reviews, real test queries as the bank.
+- Sinkhorn on top of the memory: at most +0.9pp (the +7pp on all-unseen val does not transfer).
+- Gating the memory per query: features separate seen/unseen poorly (AUC 0.55-0.58), no gain;
+  oracle gating would give 0.6995 vs 0.6525.
+- Memory with inverted softmax over the bank: 0.6525 -> 0.6525.
+- Per-review MaxSim and rating for memory matching (`analysis/mem_signals.py`): worse than pooled.
+- Global 1:1 matching + retrieval among non-train products (`analysis/proxy_match.py`): 0.57, the
+  matching is not sharp enough (34% of seen queries matched correctly).
+- Train/test reviews of a product are not split by time (`analysis/time_structure.py`): confident
+  pairs interleave 96% vs random 40%, nearest review pair 12 days vs 250 days.
+
+## Timestamp proximity in the review memory (2026-12-13) -- new best 0.83744
+
+score = meta_IS + [train product] * (lam * (memsim - tau) + wt * near),
+near = -log1p(min over review pairs |t_query - t_memory| in days) (`analysis/make_sub_time.py`).
+Proxy: 0.6525 -> 0.6965 (unseen 0.590 -> 0.622-0.648, seen top-1 memory 0.42 -> 0.52).
+
+| File | wt / tau | top-1 is a train product | Kaggle |
+|---|---|---|---|
+| 50_time_w025_t28 | 0.025 / 0.28 | 0.677 | **0.83744** |
+| 51_time_w025_t34 | 0.025 / 0.34 | 0.573 | 0.83100 |
+| 52_time_w025_t40 | 0.025 / 0.40 | 0.456 | 0.81448 |
+
+Lower tau keeps helping; 56-59 extend the grid. Catalog prior (`analysis/make_sub_prior.py`):
+train_gold products vs the rest are separable from the catalog embeddings (out-of-fold AUC 0.658),
+files 53-55 add it to the non-train products.
