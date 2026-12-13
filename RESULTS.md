@@ -311,6 +311,13 @@ Proxy: 0.6525 -> 0.6965 (unseen 0.590 -> 0.622-0.648, seen top-1 memory 0.42 -> 
 | 51_time_w025_t34 | 0.025 / 0.34 | 0.573 | 0.83100 |
 | 52_time_w025_t40 | 0.025 / 0.40 | 0.456 | 0.81448 |
 
-Lower tau keeps helping; 56-59 extend the grid. Catalog prior (`analysis/make_sub_prior.py`):
-train_gold products vs the rest are separable from the catalog embeddings (out-of-fold AUC 0.658),
-files 53-55 add it to the non-train products.
+| 56_time_w025_t22 | 0.025 / 0.22 | 0.762 | 0.83452 |
+| 57_time_w025_t16 | 0.025 / 0.16 | 0.826 | 0.82213 |
+| **58_time_w040_t22** | 0.040 / 0.22 | 0.650 | **0.83794** (new best) |
+| 59_time_w040_t28 | 0.040 / 0.28 | 0.549 | 0.82888 |
+
+The optimum is a ridge (wt 0.025 / tau 0.28 ~ wt 0.04 / tau 0.22): about 0.838.
+
+Catalog prior (`analysis/make_sub_prior.py`): train_gold products vs the rest are separable from the
+catalog embeddings (out-of-fold AUC 0.658), but adding it to the non-train products hurts:
+53/54/55 (w 0.01/0.02/0.04) -> 0.80269 / 0.79897 / 0.78154 vs 0.80471. Dropped.
