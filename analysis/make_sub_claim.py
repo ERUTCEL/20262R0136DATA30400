@@ -1,87 +1,77 @@
-"""Ensemble submission with a hard one-to-one step ("claiming") on top of make_sub_ens.py.
+"""Timestamp memory (Kaggle 0.838) + capacity penalty on train products over the real test set.
 
-  python analysis/make_sub_claim.py --embs checkpoints/emb7_B checkpoints/emb9_D checkpoints/emb10_E \
-      --weights 0.2 0.4 0.4 --claim 0.07 --name 30_ensBDE_claim07
-
-Scores are those of make_sub_ens.py (inverted softmax + train-review memory). Test queries describe
-distinct products, so a query whose top-1 beats its top-2 by at least --claim "claims" that product,
-and the claimed products are removed from the lists of all other queries (a product claimed by
-several queries stays available to each of them). On val, margin >= 0.07 has top-1 precision 0.967
-(18% of the queries). Each query keeps its 200 best candidates, so memory stays small.
+Each train product answers at most one test query. Per query keep the top-50 train products and the
+top-10 other products with their final scores S (make_sub_time.py, wt 0.04, tau 0.22, overlap wo).
+For every train product c: pen_c = logsumexp over all test queries of beta * S[q, c] (sparse, top-50 only);
+S'[q, c] = S[q, c] - alpha * (pen_c - median pen) / beta. Non-train products are unchanged.
+  python analysis/make_sub_claim.py <repo root>
 """
-import argparse
-import csv
-import json
-import os
-
+import csv, hashlib, json, os, sys, time
 import numpy as np
 
+os.chdir(sys.argv[1])
+sys.path.insert(0, "analysis")
 from fusion_v7 import bank_lse, load
 
-BETA, ALPHA, KEEP = 20.0, 0.5, 200
+EMBS = ["checkpoints/emb7_B", "checkpoints/emb9_D", "checkpoints/emb10_E", "checkpoints/emb11_F"]
+W = [0.3, 0.3, 0.2, 0.2]
+BETA, ALPHA, CH, DAY = 20.0, 0.5, 500, 86400000.0
+LAM, TAU, WT, WO, KM = 0.5, 0.22, 0.04, float(os.environ.get("WO", "0.0")), 50
+VARIANTS = [("62_claim_b10_a25", 10, 0.25), ("63_claim_b10_a50", 10, 0.5), ("64_claim_b20_a50", 20, 0.5), ("check_no_claim", 10, 0.0)]
 
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--embs", nargs="+", required=True)
-    ap.add_argument("--weights", nargs="+", type=float, required=True)
-    ap.add_argument("--claim", nargs="+", type=float, required=True, help="margin thresholds, one file each")
-    ap.add_argument("--name", required=True, help="file prefix; the threshold is appended")
-    ap.add_argument("--lam", type=float, default=0.5)
-    ap.add_argument("--tau", type=float, default=0.48)
-    args = ap.parse_args()
-    val = json.load(open("data/val_split.json", encoding="utf-8"))
-    models = []
-    for emb in args.embs:
-        cat, item_ids = load(emb, "catalog")
-        qt, qids = load(emb, "test")
-        tr, tr_ids = load(emb, "train")
-        va, _ = load(emb, "val")
-        models.append(dict(cat=cat, qt=qt, mem=np.vstack([tr, va]), lse=bank_lse(qt, cat, BETA)))
-        print("loaded", emb, flush=True)
-    pos = {iid: i for i, iid in enumerate(item_ids)}
-    mem_idx = np.array([pos[i] for i in tr_ids + [q["item_id"] for q in val]])
-
-    cand, cs = [], []
-    for s in range(0, len(qids), 2000):
-        sc = 0
-        for w, m in zip(args.weights, models):
-            q = m["qt"][s : s + 2000]
-            part = q @ m["cat"].T - (ALPHA / BETA) * m["lse"][None, :]
-            part[:, mem_idx] += args.lam * (q @ m["mem"].T - args.tau)
-            sc = sc + w * part
-        idx = np.argpartition(-sc, KEEP, axis=1)[:, :KEEP]
-        val_ = np.take_along_axis(sc, idx, 1)
-        o = np.argsort(-val_, axis=1)
-        cand.append(np.take_along_axis(idx, o, 1))
-        cs.append(np.take_along_axis(val_, o, 1))
-    cand, cs = np.vstack(cand), np.vstack(cs)
-    margin = cs[:, 0] - cs[:, 1]
-
-    for t in args.claim:
-        claimers = margin >= t
-        owner_count = np.bincount(cand[claimers, 0], minlength=len(item_ids))
-        claimed = owner_count > 0
-        rows = []
-        for i in range(len(qids)):
-            keep = ~claimed[cand[i]]
-            if claimers[i]:
-                keep[0] = True          # its own claim
-            row = cand[i][keep][:10]
-            if len(row) < 10:           # never happens with 200 candidates, kept for safety
-                row = np.concatenate([row, [j for j in cand[i] if j not in row][: 10 - len(row)]])
-            rows.append(row)
-        changed = np.mean([set(r) != set(c[:10]) for r, c in zip(rows, cand)])
-        path = f"submissions/kaggle/{args.name}{int(round(t * 100)):02d}.csv"
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", newline="", encoding="utf-8") as f:
-            w = csv.writer(f)
-            w.writerow(["query_id"] + [f"item_id_{k}" for k in range(1, 11)])
-            for q, row in zip(qids, rows):
-                w.writerow([q] + [item_ids[j] for j in row])
-        print(f"claim {t}: {claimers.sum()} claimers, {claimed.sum()} claimed products, "
-              f"top-10 changed for {changed:.3f} of the queries -> {path}", flush=True)
-
-
-if __name__ == "__main__":
-    main()
+val = json.load(open("data/val_split.json", encoding="utf-8"))
+models = []
+for e in EMBS:
+    cat, item_ids = load(e, "catalog"); qt, qids = load(e, "test"); tr, tr_ids = load(e, "train"); va, _ = load(e, "val")
+    models.append(dict(cat=cat, qt=qt, mem=np.vstack([tr, va]), lse=bank_lse(qt, cat, BETA)))
+pos = {iid: i for i, iid in enumerate(item_ids)}
+mem_ids = tr_ids + [q["item_id"] for q in val]
+mem_idx = np.array([pos[i] for i in mem_ids])
+nonmem = np.ones(len(item_ids), bool); nonmem[mem_idx] = False
+gold_reviews = {q["item_id"]: q["reviews"] for q in json.load(open("data/train_gold.json", encoding="utf-8"))}
+mem_ts = np.array([[r["timestamp"] / DAY for r in gold_reviews[i]] for i in mem_ids])
+test = {q["query_id"]: q for q in json.load(open("data/test_queries.json", encoding="utf-8"))}
+q_ts = np.array([[r["timestamp"] / DAY for r in test[q]["reviews"]] for q in qids])
+N = len(qids)
+MI = np.zeros((N, KM), np.int32); MS = np.zeros((N, KM)); NI = np.zeros((N, 10), np.int32); NS = np.zeros((N, 10))
+t0 = time.time()
+for s in range(0, N, CH):
+    meta, ms = 0, 0
+    for w, m in zip(W, models):
+        q = m["qt"][s : s + CH]
+        meta = meta + w * (q @ m["cat"].T - (ALPHA / BETA) * m["lse"][None, :])
+        ms = ms + w * (q @ m["mem"].T)
+    qt5 = q_ts[s : s + CH]
+    near = np.full((len(qt5), len(mem_ids)), np.inf)
+    for a in range(5):
+        for b in range(5):
+            np.minimum(near, np.abs(qt5[:, a, None] - mem_ts[None, :, b]), out=near)
+    qmin, qmax = qt5.min(1), qt5.max(1)
+    inter = np.minimum(qmax[:, None], mem_ts.max(1)[None, :]) - np.maximum(qmin[:, None], mem_ts.min(1)[None, :])
+    span = np.maximum(np.minimum((qmax - qmin)[:, None], (mem_ts.max(1) - mem_ts.min(1))[None, :]), 1.0)
+    smem = meta[:, mem_idx] + LAM * (ms - TAU) + WT * (-np.log1p(near)) + WO * np.clip(inter / span, -1, 1)
+    p = np.argpartition(-smem, KM, 1)[:, :KM]
+    MI[s : s + CH] = p; MS[s : s + CH] = np.take_along_axis(smem, p, 1)
+    snon = np.where(nonmem[None, :], meta, -np.inf)
+    p = np.argpartition(-snon, 10, 1)[:, :10]
+    NI[s : s + CH] = p; NS[s : s + CH] = np.take_along_axis(snon, p, 1)
+print(f"scored ({time.time() - t0:.0f}s)", flush=True)
+flat = MI.ravel()
+for name, beta, alpha in VARIANTS:
+    L = (beta * MS).ravel()
+    mx = np.full(len(mem_ids), -np.inf); np.maximum.at(mx, flat, L)
+    sm = np.zeros(len(mem_ids)); np.add.at(sm, flat, np.exp(L - mx[flat]))
+    pen = (mx + np.log(sm))[flat].reshape(MS.shape)
+    S2 = MS - alpha * (pen - np.median(pen)) / beta if alpha else MS
+    allS = np.hstack([S2, NS]); allI = np.hstack([mem_idx[MI], NI])
+    o = np.argsort(-allS, 1)[:, :10]
+    top = np.take_along_axis(allI, o, 1)
+    path = "checkpoints/claim_check.csv" if alpha == 0 else f"submissions/kaggle/{name}.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        wr = csv.writer(f); wr.writerow(["query_id"] + [f"item_id_{i}" for i in range(1, 11)])
+        for q, row in zip(qids, top):
+            wr.writerow([q] + [item_ids[j] for j in row])
+    print(name, beta, alpha, "| top-1 is a train product", round(float((~nonmem[top[:, 0]]).mean()), 3),
+          "| md5", hashlib.md5(open(path, "rb").read()).hexdigest(), "->", path, flush=True)
+print("58_time_w040_t22 md5 (claim_check must match when WO=0)",
+      hashlib.md5(open("submissions/kaggle/58_time_w040_t22.csv", "rb").read()).hexdigest(), flush=True)
