@@ -18,6 +18,8 @@ W = [0.3, 0.3, 0.2, 0.2]
 BETA, ALPHA, CH, DAY = 20.0, 0.5, 500, 86400000.0
 LAM, TAU, WT, WO, KM = 0.5, 0.22, 0.04, float(os.environ.get("WO", "0.0")), 50
 VARIANTS = [("62_claim_b10_a25", 10, 0.25), ("63_claim_b10_a50", 10, 0.5), ("64_claim_b20_a50", 20, 0.5), ("check_no_claim", 10, 0.0)]
+if os.environ.get("VARIANTS"):   # e.g. VARIANTS="65_x:20:0.5,66_y:40:1.0"
+    VARIANTS = [(n, float(b), float(a)) for n, b, a in (v.split(":") for v in os.environ["VARIANTS"].split(","))]
 
 val = json.load(open("data/val_split.json", encoding="utf-8"))
 models = []
@@ -66,7 +68,7 @@ for name, beta, alpha in VARIANTS:
     allS = np.hstack([S2, NS]); allI = np.hstack([mem_idx[MI], NI])
     o = np.argsort(-allS, 1)[:, :10]
     top = np.take_along_axis(allI, o, 1)
-    path = "checkpoints/claim_check.csv" if alpha == 0 else f"submissions/kaggle/{name}.csv"
+    path = "checkpoints/claim_check.csv" if name.startswith("check") else f"submissions/kaggle/{name}.csv"
     with open(path, "w", newline="", encoding="utf-8") as f:
         wr = csv.writer(f); wr.writerow(["query_id"] + [f"item_id_{i}" for i in range(1, 11)])
         for q, row in zip(qids, top):

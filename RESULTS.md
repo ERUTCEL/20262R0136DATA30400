@@ -321,3 +321,14 @@ The optimum is a ridge (wt 0.025 / tau 0.28 ~ wt 0.04 / tau 0.22): about 0.838.
 Catalog prior (`analysis/make_sub_prior.py`): train_gold products vs the rest are separable from the
 catalog embeddings (out-of-fold AUC 0.658), but adding it to the non-train products hurts:
 53/54/55 (w 0.01/0.02/0.04) -> 0.80269 / 0.79897 / 0.78154 vs 0.80471. Dropped.
+
+## Range overlap and train-product capacity penalty (2026-12-13) -- new best 0.84520
+
+On top of 58 (wt 0.04, tau 0.22, Kaggle 0.83794):
+- range overlap of the review dates, `wo * clip(|[min_q,max_q] & [min_m,max_m]| / min span, -1, 1)`
+  (`analysis/make_sub_time.py`; proxy +1.1pp): 60 (wo 0.02) 0.84348, **61 (wo 0.05) 0.84520**.
+- capacity penalty on train products over the real test queries (`analysis/make_sub_claim.py`,
+  one sparse inverted-softmax step on the top-50 train products per query): 62 (beta 10, alpha 0.25)
+  0.84157, 63 (10, 0.5) 0.83935, 64 (20, 0.5) 0.84318. No gain on the 3-vs-2 proxy, a clear gain on the
+  real 5-vs-5 test where the matches are sharper.
+Next: overlap 0.10 and overlap + capacity penalty (files 65-71).
