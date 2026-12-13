@@ -1,7 +1,9 @@
-"""Final B+D+E+F ensemble + review memory + timestamp proximity of the memory (real test set).
+"""Final B+D+E+F ensemble + review memory + timestamp proximity and range overlap of the memory (real test set).
 
 score = meta_IS + [memory product] * (lam * (memsim - tau) + wt * near)
 near  = -log1p(min over the 5x5 review pairs |t_test - t_train| in days)
+overlap = |[min_q,max_q] & [min_m,max_m]| / min(span_q, span_m), clipped to [-1, 1]
+score += [memory product] * wo * overlap
 Memory = the 5 reviews of each train_split / val product (as make_sub_ens.py).
 Variant 'base' (wt = 0, tau 0.48) must reproduce submissions/2022130213_final.csv.
   python make_sub_time.py <repo root>
@@ -16,11 +18,10 @@ from fusion_v7 import bank_lse, load
 EMBS = ["checkpoints/emb7_B", "checkpoints/emb9_D", "checkpoints/emb10_E", "checkpoints/emb11_F"]
 W = [0.3, 0.3, 0.2, 0.2]
 BETA, ALPHA, CH, DAY = 20.0, 0.5, 500, 86400000.0
-VARIANTS = {  # name: (lam, tau, wt)
-    "base": (0.5, 0.48, 0.0),
-    "50_time_w025_t28": (0.5, 0.28, 0.025),
-    "51_time_w025_t34": (0.5, 0.34, 0.025),
-    "52_time_w025_t40": (0.5, 0.40, 0.025),
+VARIANTS = {  # name: (lam, tau, wt, wo)
+    "base": (0.5, 0.48, 0.0, 0.0),
+    "60_time_w040_t22_ov02": (0.5, 0.22, 0.040, 0.02),
+    "61_time_w040_t22_ov05": (0.5, 0.22, 0.040, 0.05),
 }
 
 val = json.load(open("data/val_split.json", encoding="utf-8"))
@@ -57,9 +58,13 @@ for s in range(0, N, CH):
         for b in range(5):
             np.minimum(near, np.abs(qt5[:, a, None] - mem_ts[None, :, b]), out=near)
     near = -np.log1p(near)
-    for k, (lam, tau, wt) in VARIANTS.items():
+    qmin, qmax = qt5.min(1), qt5.max(1)
+    inter = np.minimum(qmax[:, None], mem_ts.max(1)[None, :]) - np.maximum(qmin[:, None], mem_ts.min(1)[None, :])
+    span = np.maximum(np.minimum((qmax - qmin)[:, None], (mem_ts.max(1) - mem_ts.min(1))[None, :]), 1.0)
+    ov = np.clip(inter / span, -1, 1)
+    for k, (lam, tau, wt, wo) in VARIANTS.items():
         sc = meta.copy()
-        sc[:, mem_idx] += lam * (ms - tau) + wt * near
+        sc[:, mem_idx] += lam * (ms - tau) + wt * near + wo * ov
         p10 = np.argpartition(-sc, 10, axis=1)[:, :10]
         tops[k].append(np.take_along_axis(p10, np.argsort(-np.take_along_axis(sc, p10, 1), 1), 1))
     if s % 5000 == 0:
