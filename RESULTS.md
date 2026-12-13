@@ -332,3 +332,16 @@ On top of 58 (wt 0.04, tau 0.22, Kaggle 0.83794):
   0.84157, 63 (10, 0.5) 0.83935, 64 (20, 0.5) 0.84318. No gain on the 3-vs-2 proxy, a clear gain on the
   real 5-vs-5 test where the matches are sharper.
 Next: overlap 0.10 and overlap + capacity penalty (files 65-71).
+
+| File | overlap wo | capacity (beta / alpha) | top-1 train | Kaggle |
+|---|---|---|---|---|
+| 65_ov10 | 0.10 | - | 0.818 | 0.83593 |
+| 66_ov10_claim_b20_a50 | 0.10 | 20 / 0.5 | 0.807 | 0.83784 |
+| 67_ov10_claim_b20_a100 | 0.10 | 20 / 1.0 | 0.821 | 0.81448 |
+| 68_ov10_claim_b40_a50 | 0.10 | 40 / 0.5 | 0.811 | 0.83291 |
+| **69_ov05_claim_b20_a50** | 0.05 | 20 / 0.5 | 0.719 | **0.84640** (new best) |
+| 70_ov05_claim_b20_a100 | 0.05 | 20 / 1.0 | 0.711 | 0.82717 |
+| 71_ov05_claim_b40_a50 | 0.05 | 40 / 0.5 | 0.725 | 0.84379 |
+
+Hand-tuned weights saturate near 0.846 (0.805 -> 0.846 today). Next lever: a review-set <-> review-set
+encoder fine-tuned on confident 5-vs-5 test/train pairs (self-training, test reviews are allowed).
