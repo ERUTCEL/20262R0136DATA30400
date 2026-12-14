@@ -117,7 +117,9 @@ GPU training with mixed precision is not bit-for-bit deterministic, and arm C is
 checkpoint of a run that was cut short (the pipeline reproduces it with `--max-steps`). The
 exact artifacts behind the Kaggle score are therefore released:
 
-- Download link: **TODO — add the Google Drive link before the deadline**
+- Download: GitHub release **v1.0**, https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.0/release_embeddings.zip
+  (579 MB, md5 `bed2a59049866b04f894af1ecca533c2`). GitHub refuses files over 100 MB in commits, so the
+  embeddings are attached to the release instead.
 - `release_embeddings.zip`: `checkpoints/emb7_B/`, `emb9_D/`, `emb10_E/`, `emb11_F/` — exported embeddings (float16). Unzip in the repository root (it creates them under
   `checkpoints/`); `./run_pipeline.sh` then runs only stage 8 on CPU in about 5-10 minutes and
   reproduces the submitted file byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
