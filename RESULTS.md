@@ -345,3 +345,18 @@ Next: overlap 0.10 and overlap + capacity penalty (files 65-71).
 
 Hand-tuned weights saturate near 0.846 (0.805 -> 0.846 today). Next lever: a review-set <-> review-set
 encoder fine-tuned on confident 5-vs-5 test/train pairs (self-training, test reviews are allowed).
+
+## v15 review-set encoder by self-training (2026-12-14) -- no gain
+
+`src/review_match.py`, `sagemaker/run_v15_rm.ipynb`: arm D fine-tuned on review-set pairs only, 6,000
+confident test <-> train pairs (`analysis/make_pseudo_pairs.py`: mutual best, largest margins) plus 3-vs-2
+splits of the train products, CachedMultipleNegativesRankingLoss, 2 epochs (59 min on the L4).
+3-vs-2 val proxy among 20k memories: R@1 0.2305 -> 0.247, R@10 0.5395 -> 0.5695. Mixed into the memory
+similarity of file 69 (`RMIX`, `analysis/make_sub_claim.py`): 73 (50%, tau 0.34) 0.84560, 72 (50%, 0.28)
+0.83986, 75 (100%, 0.38) 0.83533, 74 (100%, 0.30) 0.81387 -- below 0.84640. Not used.
+
+## Final submission (locked 2026-12-14)
+
+File 69 = `submissions/2022130213_final.csv`, **Kaggle public 0.84640**, md5
+`aaff267970347952591f42833d5e1fd7`. Reproduced byte for byte by `./run_pipeline.sh` from a fresh clone with
+the course data and `release_embeddings.zip` (the four models' exported embeddings).
