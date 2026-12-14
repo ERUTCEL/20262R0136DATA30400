@@ -8,7 +8,7 @@
 
 \begin{document}
 
-\title{Which Product Are These Reviews About?\\Contrastive Bi-Encoders with a One-to-One Prior and a Review Memory}
+\title{Which Product Are These Reviews About?\\Contrastive Bi-Encoders with a One-to-One Prior and a Dated Review Memory}
 \subtitle{DATA304 Final Project, Fall 2026}
 
 \author{Student ID 2022130213}
@@ -20,14 +20,17 @@
 
 \begin{abstract}
 Each query consists of five reviews of one product, and the task is to rank the 50,000 catalog products so that the
-correct one is in the top 10. Our final system scores every catalog product with four fine-tuned bi-encoders
-(MiniLM, MPNet and two RoBERTa-large checkpoints). Two training-free corrections are added to each model's cosine
-similarity: an inverted softmax over the bank of test queries, which encodes the prior that different queries describe
-different products, and a \emph{review memory} that compares a query with the labelled training reviews of each
-product. The four score matrices are combined with weights tuned on a held-out split. The system reaches a public Kaggle
-Recall@10 of \textbf{0.80471}, compared with 0.198 for BM25, 0.357 for off-the-shelf dense retrieval and 0.395 for
-dense retrieval followed by a learning-to-rank cross-encoder. We also report which ideas did not transfer from our
-validation split to the leaderboard and explain why.
+correct one is in the top 10. Our system scores every catalog product with an ensemble of four fine-tuned bi-encoders
+(MiniLM, MPNet and two RoBERTa-large checkpoints), corrected by an inverted softmax over the test queries (different
+queries describe different products). About half of the test products also appear in the training data. For them a
+\emph{dated review memory} compares the query with the product's labelled training reviews, both by text and by when
+the reviews were written, and a capacity penalty lets each training product answer at most one query. A leaderboard
+probe that removes all training products showed where points were lost: the memory pulled training products into
+queries about new products and identified the exact training product poorly. The review dates fixed much of both and
+raised the score from 0.805 to 0.838. The final system reaches a public Kaggle Recall@10 of \textbf{0.84640},
+compared with 0.198 for BM25, 0.357 for off-the-shelf dense retrieval and 0.395 for dense retrieval followed by a
+learning-to-rank cross-encoder. We also report the ideas that did not transfer from validation to the leaderboard and
+explain why.
 \end{abstract}
 
 \maketitle
@@ -36,8 +39,9 @@ validation split to the leaderboard and explain why.
 \section{Problem and Data}
 The catalog contains 50{,}000 products with a title, store, feature list and description. The description is empty
 for 39.7\% of the products. \texttt{train\_gold.json} has 20{,}000 instances of five reviews, each with its product and
-one of 500 category paths. The test set has 19{,}858 unlabelled instances. Five concatenated reviews average 390 words.
-They describe use and experience ([omitted], [omitted]) rather than the catalog's
+one of 500 category paths. The test set has 19{,}858 unlabelled instances. Every review also has a rating, a
+helpful-vote count, a verified-purchase flag and a timestamp. Five concatenated reviews average 390 words. They
+describe use and experience ([omitted], [omitted]) rather than the catalog's
 specification vocabulary.
 
 \textbf{Validation split.} We hold out 2{,}000 training instances (seed 42) as a validation set (``val''). Because
@@ -61,19 +65,23 @@ most of the gaps between val and leaderboard scores.
 \node[box, right=8mm of enc, minimum width=36mm] (is) {$-\frac{\alpha}{\beta}\log\sum_{q'}e^{\beta\cos(q', m_i)}$\\inverted softmax (test bank)};
 \node[box, right=8mm of enc, yshift=-10mm, minimum width=36mm] (mem) {$+\lambda(\cos(q, r_i)-\tau)$\\review memory (train products)};
 \node[box, fill=green!8, right=6mm of is, minimum width=22mm] (ens) {weighted sum\\$0.3s_B{+}0.3s_D$\\$+0.2s_E{+}0.2s_F$};
-\node[box, fill=green!15, right=5mm of ens] (out) {top-10\\product IDs};
-\node[box, fill=gray!8, below=4mm of mem, minimum width=36mm, font=\scriptsize] (tg) {train\_gold reviews $r_i$ of 20k products};
+\node[box, fill=yellow!12, right=5mm of ens, minimum width=26mm] (date) {train products:\\$+w_t\,\mathrm{near}+w_o\,\mathrm{overlap}$\\(review dates)};
+\node[box, fill=yellow!12, below=4mm of date, minimum width=26mm] (cap) {capacity penalty\\one query per\\train product};
+\node[box, fill=green!15, right=5mm of date] (out) {top-10\\product IDs};
+\node[box, fill=gray!8, below=4mm of mem, minimum width=36mm, font=\scriptsize] (tg) {train\_gold reviews $r_i$ (text, dates) of 20k products};
 \draw[arr] (q) -- (enc); \draw[arr] (p) -- (enc);
 \draw[arr] (enc) -- (cos.west); \draw[arr] (enc) -- (is.west); \draw[arr] (enc) -- (mem.west);
-\draw[arr] (tg) -- (mem);
+\draw[arr] (tg) -- (mem); \draw[arr] (tg.east) -| (date.south west);
 \draw[arr] (cos.east) -- (ens); \draw[arr] (is.east) -- (ens); \draw[arr] (mem.east) -- (ens);
-\draw[arr] (ens) -- (out);
+\draw[arr] (ens) -- (date); \draw[arr] (date) -- (cap); \draw[arr] (cap.east) -| (out.south);
 \node[draw, dashed, rounded corners, fit=(cos)(is)(mem), inner sep=3pt, label={[font=\scriptsize, yshift=-1mm]above:per model $m$: score $s_m$}] {};
 \end{tikzpicture}%
 }
 \caption{Framework of the final solution. Every model embeds the query and all 50{,}000 products. Its cosine scores are
 corrected by the inverted softmax and the review memory, and the four corrected score matrices are summed with fixed
-weights. Hyper-parameters: $\beta=20$, $\alpha=0.5$, $\lambda=0.5$, $\tau=0.48$.}
+weights. For the 20{,}000 training products the score then adds two review-date terms, and a capacity penalty lets
+each training product answer at most one test query. Hyper-parameters: $\beta=20$, $\alpha=0.5$, $\lambda=0.5$,
+$\tau=0.22$, $w_t=0.04$, $w_o=0.05$; capacity $\beta_c=20$, $\alpha_c=0.5$.}
 \label{fig:framework}
 \end{figure}
 
@@ -96,9 +104,26 @@ on Kaggle the same model reached 0.669.
 \textbf{Review memory.} For the 20{,}000 training products we also have five reviews written by real customers. Their
 language is far closer to a query's language than the product's metadata is. For these products we add
 $\lambda(\cos(q,r_i)-\tau)$, where $r_i$ is the embedding of the product's training reviews. $\tau$ is a threshold, so
-that only clearly similar review sets raise the score. Leaderboard scores (Section~\ref{sec:val}) imply that roughly
-half of the test products also have a training instance, which makes this the largest single post-hoc gain
-(+4.5pp for MiniLM, Table~\ref{tab:results}).
+that only clearly similar review sets raise the score. About 51\% of the test products also have a training instance
+(Section~\ref{sec:loss}), which makes this a large post-hoc gain (+4.5pp for MiniLM, Table~\ref{tab:results}).
+
+\textbf{Review dates in the memory.} The memory asks whether two sets of reviews are about the same product. Text
+alone answers this poorly (Section~\ref{sec:loss}). Reviews of one product, however, are written in the same period:
+for confidently matched test/training pairs the two date ranges overlap in 96\% of the cases and the closest two
+reviews are a median 12 days apart, against 40\% and 250 days for random pairs. The split between training and test
+reviews is not chronological (only 3\% of confident pairs have all test reviews after the training ones). For the
+training products we therefore add two terms. The first is
+$w_t\cdot\mathrm{near}(q,i)$ with $\mathrm{near}=-\log(1+\min_{a,b}|t_a-t_b|)$, the gap in days between the closest pair
+of a query review and a training review. The second is $w_o\cdot\mathrm{overlap}(q,i)$, the length of the intersection
+of the two date ranges divided by the shorter range, clipped to $[-1,1]$. Dates also penalise training products from
+the wrong period, so they reduce the memory's damage to queries about new products as well.
+
+\textbf{Capacity penalty.} Each training product can be the answer to at most one test query. A product that one query
+matches very strongly is therefore unlikely to be the answer of another. We keep the top 50 training products of every
+test query and apply one inverted-softmax step restricted to them:
+$S(q,i) \leftarrow S(q,i) - \tfrac{\alpha_c}{\beta_c}\big(\log\sum_{q'}e^{\beta_c S(q',i)} - \text{median}\big)$.
+Unlike the Sinkhorn variants of Section~\ref{sec:val}, it touches only training products and uses the final scores
+(including dates), where the true matches are sharp.
 
 \textbf{Ensemble of different backbones.} The four models are a small (MiniLM-L6, 22M), a base (MPNet, 110M) and a
 large (RoBERTa, 355M) encoder; F is E trained for four more epochs. Errors of different architectures are only partly
@@ -116,7 +141,8 @@ on MS MARCO only. No external data and no LLM API were used.
 \textbf{Input preparation.} A query is the five reviews, each clipped to its first 50 words and joined with `` | '' in
 a single sequence (maximum 384 tokens). Clipping each review, instead of truncating the concatenation, keeps all five
 reviews visible: concatenating whole reviews silently dropped reviews 3--5 for a 256-token model. A product is its title,
-store, features and description concatenated. Only review text is used; rating, votes and timestamps are ignored.
+store, features and description concatenated. Training uses only review text; review dates enter at scoring time
+(Section~2).
 
 \textbf{Objective.} We train with a symmetric InfoNCE loss with scale $s=20$. For a batch of $B$ (query, product)
 pairs with normalised embeddings $q_j, p_j$:
@@ -154,7 +180,9 @@ ensembling run on CPU.
 
 \begin{table}[t]
 \caption{Recall@10 on our validation split (2{,}000 unseen products, no memory available) and on the public Kaggle
-leaderboard. ``IS'' = inverted softmax; ``mem'' = review memory. Grey rows were tried and rejected.}
+leaderboard. ``IS'' = inverted softmax; ``mem'' = review memory. Values in parentheses are on the test-like proxy of
+Section~\ref{sec:loss} (3 val reviews as the query, the other 2 in the memory for half of the products; the plain
+memory scores 0.6525 there). Grey rows were tried and rejected.}
 \label{tab:results}
 \footnotesize
 \begin{tabular}{@{}llcc@{}}
@@ -184,11 +212,21 @@ leaderboard. ``IS'' = inverted softmax; ``mem'' = review memory. Grey rows were 
 & B + D & 0.7320 & 0.7869 \\
 & B + C + D & 0.7285 & 0.7868 \\
 & B + D + E & 0.7520 & 0.8018 \\
-& \textbf{B + D + E + F (final)} & \textbf{0.7535} & \textbf{0.8047} \\
+& B + D + E + F & 0.7535 & 0.8047 \\
 \midrule
-\multirow{3}{*}{Rejected} & \color{gray} ``Exclude train products'' (fine-tuned bi-encoder) & \color{gray}0.6545 & \color{gray}0.3184 \\
+\multirow{4}{*}{Dated memory} & + review-date proximity ($w_t$, $\tau=0.22$) & (0.6965) & 0.8379 \\
+& + date-range overlap ($w_o$) & (0.703) & 0.8452 \\
+& \quad + capacity penalty only (no overlap) & -- & 0.8432 \\
+& \textbf{+ overlap + capacity penalty (final)} & -- & \textbf{0.8464} \\
+\midrule
+\multirow{8}{*}{Rejected} & \color{gray} ``Exclude train products'' (fine-tuned bi-encoder) & \color{gray}0.6545 & \color{gray}0.3184 \\
 & \color{gray} Sparse Sinkhorn (iterated IS) on B+D+E, 1 / 2 iterations & \color{gray}0.82 & \color{gray}0.79 / 0.76 \\
 & \color{gray} B+D+E + BM25 score fusion & \color{gray}0.752 & \color{gray}-- \\
+& \color{gray} B + category multi-task heads (13/38/136/500 classes) & \color{gray}0.629 & \color{gray}-- \\
+& \color{gray} ELECTRA cross-encoder on the ensemble top-50, fused & \color{gray}0.756 & \color{gray}-- \\
+& \color{gray} Memory gated per query (half strength for less likely half) & \color{gray}-- & \color{gray}0.805 \\
+& \color{gray} Catalog prior ``real product vs.\ distractor'' & \color{gray}-- & \color{gray}0.803 \\
+& \color{gray} Review-set encoder self-trained on test pairs, mixed in & \color{gray}(0.247 R@1) & \color{gray}0.8456 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -207,7 +245,40 @@ re-mined negatives, augmentation, review loss) lifts MiniLM from 0.573 to 0.6275
 (3) \emph{Ensembling different backbones}: B+D gains 1.7pp on val over D alone (0.715) and B+D+E another 2pp. In
 contrast, ensembling a model with its own continuation adds little: C on top of B+D gives 0.7868 vs.\ 0.7869, and F
 adds 0.3pp to B+D+E. The weights for the final ensemble were the second-best point of a 0.1-step grid on val (0.7535;
-best 0.754). We kept the less skewed weights because the two differ by one query in 2{,}000.
+best 0.754). We kept the less skewed weights because the two differ by one query in 2{,}000. (4) \emph{Review dates
+in the memory}: +3.3pp from date proximity alone and +4.2pp with the overlap term and the capacity penalty
+(Section~\ref{sec:loss}). With dates, the best memory threshold dropped from $\tau=0.48$ to $0.22$: the date terms
+now reject wrong training products, so the text threshold can admit more of the right ones.
+
+%--------------------------------------------------------------------------------------------------
+\section{Where the Points Are Lost}\label{sec:loss}
+After the ensemble reached 0.805, larger models, a reranker and category multi-task training all stopped helping
+(Table~\ref{tab:results}). Instead of adding components, we measured on the leaderboard which queries lose points.
+
+\textbf{A leaderboard probe.} We submitted the final ranking with all 20{,}000 training products removed. It scored
+0.40658. On val, the same ensemble with the training products removed scores 0.8235, so the share of test queries whose
+product is a training product is $1-0.40658/0.8235\approx0.51$. Queries about \emph{new} products could therefore
+reach about 0.82 if training products never got in their way. Inside the submitted file they reached only about 0.72:
+the memory term pulled same-category training products into their top 10. A second set of probes gave the first $k$
+slots to the best training products and the remaining $10-k$ to the best other products. These scored 0.792--0.802
+for $k=3..6$, and implied that the correct training product was among the top 3 training products for only 80\% of the
+seen queries (89\% for the top 6). The memory, in short, both hurt the new-product queries and identified the exact
+training product poorly.
+
+\textbf{A test-like proxy.} Val cannot measure either effect, because no val product is a training product. We built a
+proxy: each val query keeps 3 of its reviews, and for a random half of the val products the other 2 reviews are put
+in the memory, next to 2-review memories of all 18{,}000 training products. The real test queries are added as
+competitors. On this proxy the plain memory gains +9.2pp on the seen half and loses 3.3pp on the new half. With a
+perfect seen/unseen oracle it would score 0.70 instead of 0.65. No unsupervised feature we tried separated the two
+halves (AUC 0.55--0.58), and per-review max-similarity matching was worse than pooled embeddings.
+
+\textbf{Review dates.} Dates were the signal that worked. Added to the memory, they raised the proxy from 0.6525 to
+0.6965: new-product queries went from 0.590 to 0.622 because wrong-period training products are penalised, and the
+correct product became the top training product for 52\% of the seen queries instead of 42\%. On the leaderboard the
+gain was larger (+3.3pp, 0.8047 to 0.8379), because real queries compare 5 against 5 reviews and give 25 date pairs
+instead of 6. The capacity penalty showed the same pattern: no effect on the weak 3-vs-2 proxy, +0.5pp on the
+5-vs-5 test where the matches are sharp. Lesson: when the offline proxy is weaker than the real task, a null result
+offline is not evidence against an idea that depends on match quality.
 
 %--------------------------------------------------------------------------------------------------
 \section{When Validation Misleads}\label{sec:val}
