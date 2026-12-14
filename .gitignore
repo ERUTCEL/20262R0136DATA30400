@@ -37,3 +37,9 @@ Thumbs.db
 
 # Large inputs placed next to the SageMaker notebooks for upload
 sagemaker/*.json
+
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.synctex.gz
