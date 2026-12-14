@@ -1,4 +1,5 @@
 """Timestamp memory (Kaggle 0.838) + capacity penalty on train products over the real test set.
+Env: WO (overlap weight), TAU, RMIX (mix of the review-set encoder emb15_R into the memory similarity), DUMP.
 
 Each train product answers at most one test query. Per query keep the top-50 train products and the
 top-10 other products with their final scores S (make_sub_time.py, wt 0.04, tau 0.22, overlap wo).
@@ -16,7 +17,8 @@ from fusion_v7 import bank_lse, load
 EMBS = ["checkpoints/emb7_B", "checkpoints/emb9_D", "checkpoints/emb10_E", "checkpoints/emb11_F"]
 W = [0.3, 0.3, 0.2, 0.2]
 BETA, ALPHA, CH, DAY = 20.0, 0.5, 500, 86400000.0
-LAM, TAU, WT, WO, KM = 0.5, 0.22, 0.04, float(os.environ.get("WO", "0.0")), 50
+LAM, TAU, WT, WO, KM = 0.5, float(os.environ.get("TAU", "0.22")), 0.04, float(os.environ.get("WO", "0.0")), 50
+RMIX = float(os.environ.get("RMIX", "0"))   # share of the review-set encoder (emb15_R) in the memory similarity
 VARIANTS = [("62_claim_b10_a25", 10, 0.25), ("63_claim_b10_a50", 10, 0.5), ("64_claim_b20_a50", 20, 0.5), ("check_no_claim", 10, 0.0)]
 if os.environ.get("VARIANTS"):   # e.g. VARIANTS="65_x:20:0.5,66_y:40:1.0"
     VARIANTS = [(n, float(b), float(a)) for n, b, a in (v.split(":") for v in os.environ["VARIANTS"].split(","))]
@@ -26,6 +28,10 @@ models = []
 for e in EMBS:
     cat, item_ids = load(e, "catalog"); qt, qids = load(e, "test"); tr, tr_ids = load(e, "train"); va, _ = load(e, "val")
     models.append(dict(cat=cat, qt=qt, mem=np.vstack([tr, va]), lse=bank_lse(qt, cat, BETA)))
+if RMIX:
+    qr, _ = load("checkpoints/emb15_R", "test"); rtr, rtr_ids = load("checkpoints/emb15_R", "train"); rva, _ = load("checkpoints/emb15_R", "val")
+    assert rtr_ids == tr_ids
+    rmem = np.vstack([rtr, rva])
 pos = {iid: i for i, iid in enumerate(item_ids)}
 mem_ids = tr_ids + [q["item_id"] for q in val]
 mem_idx = np.array([pos[i] for i in mem_ids])
@@ -43,6 +49,8 @@ for s in range(0, N, CH):
         q = m["qt"][s : s + CH]
         meta = meta + w * (q @ m["cat"].T - (ALPHA / BETA) * m["lse"][None, :])
         ms = ms + w * (q @ m["mem"].T)
+    if RMIX:
+        ms = (1 - RMIX) * ms + RMIX * (qr[s : s + CH] @ rmem.T)
     qt5 = q_ts[s : s + CH]
     near = np.full((len(qt5), len(mem_ids)), np.inf)
     for a in range(5):
