@@ -10,6 +10,7 @@
 # (CPU, about 10 minutes). Stages 2-7 need a GPU (one NVIDIA L4 24 GB: arm B 25 min, arm D 2.4 h,
 # arm E 2.8 h, arm F 2.9 h; arm C was not timed).
 set -euo pipefail
+export PYTHONIOENCODING=utf-8   # review text contains emoji; avoids console encoding errors
 cd "$(dirname "$0")"
 
 PY=${PYTHON:-python}
