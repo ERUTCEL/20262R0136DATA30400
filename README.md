@@ -4,7 +4,7 @@ Each query is five reviews of one unknown product; the task is to return the 10 
 products out of a catalog of 50,000 (metric: Recall@10).
 
 - Student ID `2022130213`, Kaggle team `korea-dt-08`
-- Final submission: `submissions/2022130213_final.csv`, **Kaggle Recall@10 0.80471**
+- Final submission: `submissions/2022130213_final.csv`, **Kaggle Recall@10 0.84640**
 - Full experiment log: [`RESULTS.md`](RESULTS.md); method history and failure analysis: [`REPORT_NOTES.md`](REPORT_NOTES.md)
 
 ## Final method
@@ -15,11 +15,16 @@ products out of a catalog of 50,000 (metric: Recall@10).
                          ├─► bi-encoder E (RoBERTa-large) ──► cosine to 50k product embeddings ─┤
                          └─► bi-encoder F (RoBERTa-large) ──► cosine to 50k product embeddings ─┤
                                                                                              ▼
-      per model:  s = cos(q, product)                                 metadata match
-                    - (alpha/beta) * logsumexp_q' beta*cos(q', product)  inverted softmax over all test queries
-                    + lam * (cos(q, train reviews of product) - tau)     review memory, train products only
+      meta(q, p) = sum_m w_m * [ cos_m(q, p) - (alpha/beta) * logsumexp_q' beta*cos_m(q', p) ]
+                   weights B 0.3, D 0.3, E 0.2, F 0.2          metadata match + inverted softmax over the test queries
                                                                                              ▼
-             final score = 0.3 * s_B + 0.3 * s_D + 0.2 * s_E + 0.2 * s_F  ──►  top 10 product IDs
+      train products only (dated review memory):
+      S(q, p) = meta(q, p) + lam * (sum_m w_m cos_m(q, train reviews of p) - tau)
+                           + wt * near(q, p) + wo * overlap(q, p)        review dates of q vs. the train reviews of p
+      capacity: S(q, p) -= alpha_c * (logsumexp_q' beta_c * S(q', p) - median) / beta_c
+                (each train product answers at most one test query)
+                                                                                             ▼
+                       top 10 of  {S on train products} U {meta on the other products}
 ```
 
 1. **Query / product text.** A query is the five reviews, each cut to its first 50 words, joined with
@@ -36,15 +41,25 @@ products out of a catalog of 50,000 (metric: Recall@10).
      4 epochs (val 0.7035).
 3. **Inverted softmax** (`beta` 20, `alpha` 0.5). The 19,858 test queries describe distinct products,
    so a product that is close to many queries is penalised. No labels are used.
-4. **Train-review memory** (`lam` 0.5, `tau` 0.48). 20,000 catalog products have five labelled reviews
-   in `train_gold.json`; for those products the similarity between the query and the embedding of
-   these reviews is added to the score. An estimated 40-50% of the test products are such products.
-5. **Ensemble.** Weighted sum of the four models' scores (B 0.3, D 0.3, E 0.2, F 0.2), weights from a
+4. **Ensemble.** Weighted sum of the four models' scores (B 0.3, D 0.3, E 0.2, F 0.2), weights from a
    grid search on val (`analysis/ens_grid.py`).
+5. **Dated train-review memory** (`analysis/make_sub_claim.py`; `lam` 0.5, `tau` 0.22). The 20,000
+   `train_gold` products have five labelled reviews each, and about 51% of the test products are such
+   products (estimated from a Kaggle probe, `RESULTS.md`). For them the score adds the ensemble
+   similarity between the query's reviews and the product's train reviews, plus two date terms:
+   `near = -log1p(min over the 5x5 review pairs |t_query - t_train| in days)` (`wt` 0.04) and the overlap of
+   the two review date ranges, `|[min_q, max_q] & [min_t, max_t]| / min(span_q, span_t)` clipped to
+   [-1, 1] (`wo` 0.05). Reviews of the same product are written in the same period (confident pairs:
+   96% overlapping date ranges, nearest pair 12 days apart, vs. 40% and 250 days for random pairs).
+6. **Capacity penalty** (`beta_c` 20, `alpha_c` 0.5). Every test query is a different product, so a train
+   product claimed strongly by one query is penalised for the others: one sparse inverted-softmax
+   step over the top-50 train products of every test query.
 
-All hyper-parameters except `tau` were chosen on the 2,000-instance validation split, whose
-products never occur in the training split. `tau` cannot be validated offline (validation
-products have no memory) and was chosen from the Kaggle scores listed in `RESULTS.md`.
+Hyper-parameters of steps 1-4 were chosen on the 2,000-instance validation split, whose products
+never occur in the training split. Steps 5-6 concern train products, which the validation split cannot
+contain; they were first checked on a test-like proxy (`analysis/proxy_cands.py`: 3 val reviews as the
+query, the other 2 in the memory for half of the products) and the final values were chosen from the
+Kaggle scores listed in `RESULTS.md`.
 
 ## Results (Kaggle Recall@10)
 
@@ -60,7 +75,10 @@ products have no memory) and was chosen from the Kaggle scores listed in `RESULT
 | Ensemble B + C, inverted softmax + review memory | 0.7145 | 0.77127 |
 | Ensemble B + D, inverted softmax + review memory | 0.7320 | 0.78688 |
 | Ensemble B + D + E, inverted softmax + review memory | 0.7520 | 0.80179 |
-| **Ensemble B + D + E + F, inverted softmax + review memory (final)** | 0.7535 | **0.80471** |
+| Ensemble B + D + E + F, inverted softmax + review memory | 0.7535 | 0.80471 |
+| + review-date proximity in the memory | – | 0.83794 |
+| + review-date range overlap | – | 0.84520 |
+| **+ capacity penalty on train products (final)** | – | **0.84640** |
 
 val numbers are without review memory (validation products have none).
 
@@ -87,7 +105,7 @@ Put the course files in `data/`: `catalog.json`, `train_gold.json`, `test_querie
 | 5 | `src/biencoder_v7.py` (RoBERTa-large, 4 epochs) | `checkpoints/bi10_E` |
 | 6 | `src/biencoder_v7.py` (continue E) | `checkpoints/bi11_F` |
 | 7 | `src/export_embeddings.py` | `checkpoints/emb7_B`, `emb9_D`, `emb10_E`, `emb11_F` |
-| 8 | `analysis/make_sub_ens.py` | `submissions/2022130213_final.csv` |
+| 8 | `analysis/make_sub_claim.py` (ensemble, inverted softmax, dated review memory, capacity penalty; CPU) | `submissions/2022130213_final.csv` |
 
 Stages 2–7 need a GPU (we used one NVIDIA L4, 24 GB: arm B 25 min, arm D 2.4 h, arm E 2.8 h, arm F 2.9 h). A stage is
 skipped when its output exists, so the script can be restarted and can start from the released
@@ -100,11 +118,11 @@ checkpoint of a run that was cut short (the pipeline reproduces it with `--max-s
 exact artifacts behind the Kaggle score are therefore released:
 
 - Download link: **TODO — add the Google Drive link before the deadline**
-- `emb7_B/`, `emb9_D/`, `emb10_E/`, `emb11_F/` — exported embeddings (float16). Unpack into
-  `checkpoints/`; `./run_pipeline.sh` then runs only stage 8 on CPU in about 10 minutes and
-  reproduces the submitted file byte for byte (md5 `354ca45c2687982344ebb4017bf1a4ec`).
-- `bi7_B/`, `bi7_C/`, `bi9_D/` — trained models. Unpack into `checkpoints/` to skip training and
-  re-export the embeddings (stage 7).
+- `release_embeddings.zip`: `checkpoints/emb7_B/`, `emb9_D/`, `emb10_E/`, `emb11_F/` — exported embeddings (float16). Unzip in the repository root (it creates them under
+  `checkpoints/`); `./run_pipeline.sh` then runs only stage 8 on CPU in about 5-10 minutes and
+  reproduces the submitted file byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
+- `bi7_B/`, `bi7_C/`, `bi9_D/`, `bi10_E/`, `bi11_F/` — trained models (optional). Unpack into
+  `checkpoints/` to skip training and re-export the embeddings (stage 7).
 
 ## Pretrained models
 
