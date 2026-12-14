@@ -162,7 +162,7 @@ what the model still confuses.
 window instead of the first 50 words, so long training runs do not see the same text again.
 \item \emph{Review-to-review loss.} The five reviews of a training product are split 3/2, and a second InfoNCE term
 pulls the two halves together (weight 1.0). This teaches the encoder the query-to-review matching that the review
-memory relies on; with it, the memory helps seen products without hurting unseen ones.
+memory relies on (3-vs-2 review retrieval among 2{,}000 val products: 0.785 vs.\ 0.744 without it).
 \item \emph{Gradient cache.} Large batches give more negatives but do not fit in GPU memory for large encoders. We embed
 the whole batch without gradients, compute the gradient of the loss with respect to the embeddings, then re-encode in
 chunks and back-propagate that gradient. Dropout uses the same random state in both passes. Memory then depends on the
@@ -235,8 +235,9 @@ Table~\ref{tab:results} lists all leaderboard submissions that matter for the co
 behave as expected. BM25 is weak (0.198) because reviews and catalog text share little vocabulary. An off-the-shelf
 sentence encoder almost doubles it (0.357). A learning-to-rank cross-encoder fine-tuned with hard negatives improves
 dense retrieval (0.395) but cannot recover products missing from its candidate list. Two cross-encoder variants did
-not beat the strong retriever: a listwise-loss retrain (val 0.6265 vs.\ 0.6355) and a reranker on the final
-ensemble's candidates, which never produced usable results.
+not beat the strong retriever: a listwise-loss retrain (val 0.6265 vs.\ 0.6355) and an ELECTRA-base reranker trained
+listwise on hard negatives of the ensemble. Alone it reached only 0.667 on val against 0.752 for the ensemble, and fused
+with it +0.4pp.
 
 The largest gains come from three sources. (1) \emph{Training the retriever}: the v7 recipe (category batches,
 re-mined negatives, augmentation, review loss) lifts MiniLM from 0.573 to 0.6275 on val. Moving to MPNet adds another
@@ -294,7 +295,8 @@ instance. This finding motivated the review memory, which turned the same fact i
 raised val from 0.752 to 0.82 over a broad range of settings, with both val halves in agreement. Yet the Kaggle score
 fell to 0.79 with one iteration and 0.76 with two. Applying the normalisation before the memory term (0.796) did not
 help either. On val every gold product is ``new'' while half of the test golds are training products with strong
-memory scores, so a stronger one-to-one constraint redistributes test predictions in a way val cannot measure. Our
+memory scores, so a stronger one-to-one constraint redistributes test predictions in a way val cannot measure. On the
+test-like proxy of Section~\ref{sec:loss} the same normalisation gives at most +0.9pp. Our
 rule became: model improvements may be selected on val, but post-processing must be confirmed on the leaderboard.
 
 %--------------------------------------------------------------------------------------------------
@@ -325,17 +327,24 @@ generic ([omitted], [omitted], [omitted]), and dozens of insulated lunch bags ma
 coffee-table reviews discuss delivery and assembly rather than features, and the model ranks end tables with shelves
 first. These are cases where reviews describe the \emph{experience} rather than the \emph{product}.
 
-\textbf{Limitations and insights.} (1) Most remaining errors are near misses among near-duplicate products. A
-fine-grained reranker would be the natural next step, but our cross-encoder attempts did not beat the strong
-retriever. (2) The review memory works only for products seen in training. For new products the model must match
-experience language to specification language, which is where val (unseen products only) stays at 0.75. (3) Signals
-that cannot be validated offline, such as the share of test products seen in training, must be estimated from
-leaderboard behaviour. We used this only to set $\tau$, and fixed it after two neighbouring settings scored the same.
+\textbf{Limitations and insights.} (1) Most remaining errors on new products are near misses among near-duplicate
+products. A fine-grained reranker would be the natural next step, but our cross-encoders did not beat the strong
+retriever, and category supervision did not help because the misses already share the gold's leaf category (68\%).
+(2) The review memory works only for products seen in training. For new products the model must match experience
+language to specification language, which is where val (unseen products only) stays at 0.75. (3) Matching a query to
+the right training product is the larger lever. Review dates were worth more than a review encoder fine-tuned on
+6{,}000 self-labelled test/training pairs, which did not improve the leaderboard (0.8456). (4) Parameters that only
+concern training products ($\tau$, $w_t$, $w_o$, the capacity penalty) cannot be validated offline. We screened them on
+the proxy and chose them on the leaderboard over small grids, so the public score of the final settings is slightly
+optimistic. Each change we kept was worth several times the 0.1--0.3pp differences between neighbouring settings.
 
 %--------------------------------------------------------------------------------------------------
 \section{Reproducibility}
 The repository contains the full pipeline (\texttt{run\_pipeline.sh}: split, training of B, C, D, E, F, embedding
-export, ensemble). Every stage is skipped when its output exists. With the released embeddings, the final stage
-reproduces the submitted file byte for byte on a CPU in about 10 minutes.
+export, and the final scoring in \texttt{analysis/make\_sub\_claim.py}). Every stage is skipped when its output exists.
+GPU training in mixed precision is not bit-for-bit deterministic, so the exported embeddings of the four models are
+released (Google Drive link in the README). With them, a fresh clone and the course data reproduce the submitted file
+byte for byte on a CPU in 5--10 minutes. All seeds are fixed to 42, and every experiment in this report has its
+script under \texttt{analysis/} and its numbers in \texttt{RESULTS.md}.
 
 \end{document}
