@@ -1,5 +1,8 @@
 """Timestamp memory (Kaggle 0.838) + capacity penalty on train products over the real test set.
-Env: WO (overlap weight), TAU, RMIX (mix of the review-set encoder emb15_R into the memory similarity), DUMP.
+Env: WO (overlap weight), TAU, RMIX (mix of the review-set encoder emb15_R into the memory similarity), DUMP,
+VARIANTS ("name:beta:alpha,..."), OUT (output path for a single variant).
+Final submission (Kaggle 0.84640, file 69):
+  WO=0.05 TAU=0.22 VARIANTS="final:20:0.5" OUT=submissions/2022130213_final.csv python analysis/make_sub_claim.py .
 
 Each train product answers at most one test query. Per query keep the top-50 train products and the
 top-10 other products with their final scores S (make_sub_time.py, wt 0.04, tau 0.22, overlap wo).
@@ -79,12 +82,14 @@ for name, beta, alpha in VARIANTS:
     allS = np.hstack([S2, NS]); allI = np.hstack([mem_idx[MI], NI])
     o = np.argsort(-allS, 1)[:, :10]
     top = np.take_along_axis(allI, o, 1)
-    path = "checkpoints/claim_check.csv" if name.startswith("check") else f"submissions/kaggle/{name}.csv"
+    path = "checkpoints/claim_check.csv" if name.startswith("check") else (os.environ.get("OUT") or f"submissions/kaggle/{name}.csv")
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as f:
         wr = csv.writer(f); wr.writerow(["query_id"] + [f"item_id_{i}" for i in range(1, 11)])
         for q, row in zip(qids, top):
             wr.writerow([q] + [item_ids[j] for j in row])
     print(name, beta, alpha, "| top-1 is a train product", round(float((~nonmem[top[:, 0]]).mean()), 3),
           "| md5", hashlib.md5(open(path, "rb").read()).hexdigest(), "->", path, flush=True)
-print("58_time_w040_t22 md5 (claim_check must match when WO=0)",
-      hashlib.md5(open("submissions/kaggle/58_time_w040_t22.csv", "rb").read()).hexdigest(), flush=True)
+if os.path.exists("submissions/kaggle/58_time_w040_t22.csv"):
+    print("58_time_w040_t22 md5 (claim_check must match when WO=0)",
+          hashlib.md5(open("submissions/kaggle/58_time_w040_t22.csv", "rb").read()).hexdigest(), flush=True)

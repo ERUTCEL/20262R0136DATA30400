@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduces the final Kaggle submission (B + D + E + F bi-encoder ensemble, Recall@10 0.80471).
+# Reproduces the final Kaggle submission (B + D + E + F bi-encoder ensemble + dated review memory, Recall@10 0.84640).
 #
 #   ./run_pipeline.sh
 #
@@ -70,9 +70,8 @@ has_emb checkpoints/emb9_D || "$PY" src/export_embeddings.py --model checkpoints
 has_emb checkpoints/emb10_E || "$PY" src/export_embeddings.py --model checkpoints/bi10_E --out checkpoints/emb10_E
 has_emb checkpoints/emb11_F || "$PY" src/export_embeddings.py --model checkpoints/bi11_F --out checkpoints/emb11_F
 
-echo "[8/8] ensemble + inverted softmax + train-review memory -> $OUT"
-"$PY" analysis/make_sub_ens.py --embs checkpoints/emb7_B checkpoints/emb9_D checkpoints/emb10_E checkpoints/emb11_F \
-  --weights 0.3 0.3 0.2 0.2 \
-  --lam 0.5 --tau 0.48 --out "$OUT"
+echo "[8/8] ensemble + inverted softmax + train-review memory with review-date proximity / overlap"
+echo "      + capacity penalty on train products -> $OUT"
+WO=0.05 TAU=0.22 VARIANTS="final:20:0.5" OUT="$OUT" "$PY" analysis/make_sub_claim.py .
 
 echo "Done: $OUT"
