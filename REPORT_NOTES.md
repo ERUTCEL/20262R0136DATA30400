@@ -252,3 +252,9 @@ F20 continued from E20 for four epochs on 20,000 products at a learning rate of 
 ### Interpretation of the three-model candidates (2026-12-18)
 
 The 75% variant reallocates the original F weight to E20. Compared with file 81, the unordered set of ten recommendations changed for 11,201 of 19,858 queries. This measures prediction differences only. A controlled test of F20 still requires its verified export and the 0.3/0.3/0.2/0.2 weights used for file 81. The AWS startup denial gives no evidence about the cause of the stop or the amount of GPU time left.
+
+### Gap calibration and generalization (2026-12-18)
+
+The full calibration rescued 47 queries and lost 25. Recall rose from 0.807 to 0.853 on the 1,000 queries with a matching memory and fell from 0.661 to 0.637 on the other 1,000. A constant offset with the same average memory allocation achieved 0.7410. The reference used the same shortlist and capacity correction. Calibration excluded missing targets during fitting and counted them as misses in evaluation. Several methods were explored on the same folds. The 3-vs-2 proxy uses older encoders, while the 5-vs-5 predictions use file 81 models. Do not add these gains to the public score.
+
+In full20/competition81.json the sensitivity keys encode vote blend and memory-score offset. Entries give correct counts [total, with memory, without memory] for reference, half blend, full calibration and fixed share, in that order. These nine perturbations reuse the same queries.

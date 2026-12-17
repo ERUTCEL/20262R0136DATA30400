@@ -1,0 +1,30 @@
+{
+  "reference": "8d1f5b33b6c51dbd228e2af6382c95f0b7326016413544e29aec025a7551756e",
+  "coefficients_sha256": "3d5166758cca05dc35a2bb337e02a2d59487e484eca1b1655584d7d57ff1fdd3",
+  "variants": {
+    "gap50": {
+      "sha256": "edc734fac4b7543cebbb23341925dee1def045ce26cc9e1a789adbecde54142a",
+      "changed": 8570,
+      "more": 8038,
+      "fewer": 532,
+      "mean_memory_slots": 4.442239903313526,
+      "slots_replaced": 10290
+    },
+    "gap100": {
+      "sha256": "13c86e5b23481a64aab8254461c69dcbf86627fa0a4913ebd830ecbb957da269",
+      "changed": 13724,
+      "more": 12690,
+      "fewer": 1034,
+      "mean_memory_slots": 4.967469030113808,
+      "slots_replaced": 22068
+    },
+    "gap_fixed": {
+      "sha256": "81065921a5017ce27d808ee8686e42496faf5d6faaee4e14b1f6a103334a40c2",
+      "changed": 10155,
+      "more": 5611,
+      "fewer": 4544,
+      "mean_memory_slots": 3.980058414744687,
+      "slots_replaced": 14226
+    }
+  }
+}

@@ -403,3 +403,15 @@ Only E changed (RoBERTa-large refit on all 20,000 products, 4 epochs, E20 ZIP SH
 ### Three-model local candidates (2026-12-18, 04:54 KST)
 
 The notebook was stopped and AWS denied startup for export recovery. F20 finished training, but its export has not been verified. With only B20, D20 and E20 available, `--final --with-votes --votes75` produced three validated candidates with weights 0.3, 0.3 and 0.4. The baseline, 50% and 75% variants have no recorded public scores. FULL20_LOG.md section 11 lists the CSV hashes. File 81 (0.86735) remains the selected submission.
+
+### Query-specific allocation without F20 (2026-12-18, local only)
+
+Using the original 18k models on the 2,000 split-review queries, a conditional logit calibrated the relative scores of products with and without training reviews. Five-fold out-of-fold Recall@10 was 0.7340 for the 75% vote reference, 0.7425 for a half blend, 0.7450 for full calibration and 0.7390 at a fixed average number of memory items. These are exploratory. The new test CSVs use the file 81 encoders and retain its 75% vote correction. File 81 reproduced byte for byte and remains selected (public 0.86735). See FULL20_LOG.md section 12 for hashes.
+
+Run from the repository root with the v1.0 split-review embeddings, B20/D20/E20 exports and original F. Generate checkpoints/proxy_cands.npz with analysis/proxy_cands.py if needed. Use a fresh cache path.
+
+```bash
+python full20/competition81.py . full20/competition81.json
+python full20/cache81.py . full20/cache81.npz
+python full20/build_gap81.py . full20/cache81.npz full20/submissions full20/competition81.json full20/gap81_summary.json
+```

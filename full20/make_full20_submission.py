@@ -91,7 +91,7 @@ def bank_lse(q, catalog):
     return lse.astype(np.float32)
 
 
-def score(models, ids, data, with_votes=False, votes75=False):
+def shortlist(models, ids, data, nonmemory_k=10):
     # Timestamp, overlap and product-capacity terms from analysis/make_sub_claim.py.
     train_ids = ids["train"] + [q["item_id"] for q in load(data / "val_split.json")]
     lookup = {v: i for i, v in enumerate(ids["catalog"])}
@@ -106,7 +106,7 @@ def score(models, ids, data, with_votes=False, votes75=False):
     tmin, tmax = t.min(1), t.max(1)
     n = len(tq)
     mi, ms = np.empty((n, 50), np.int32), np.empty((n, 50))
-    ni, ns = np.empty((n, 10), np.int32), np.empty((n, 10))
+    ni, ns = np.empty((n, nonmemory_k), np.int32), np.empty((n, nonmemory_k))
     correction = np.zeros(len(lookup), np.float32)
     for name, (w, a) in models.items():
         print("Calibrating", name, flush=True)
@@ -143,9 +143,14 @@ def score(models, ids, data, with_votes=False, votes75=False):
         mi[sl] = np.argpartition(-sm, 49, axis=1)[:, :50]
         ms[sl] = np.take_along_axis(sm, mi[sl], axis=1)
         meta[:, col] = -np.inf
-        ni[sl] = np.argpartition(-meta, 9, axis=1)[:, :10]
+        ni[sl] = np.argpartition(-meta, nonmemory_k-1, axis=1)[:, :nonmemory_k]
         ns[sl] = np.take_along_axis(meta, ni[sl], axis=1)
     del banks, cat, bank, a
+    return mi, ms, ni, ns, col, train_ids
+
+
+def score(models, ids, data, with_votes=False, votes75=False):
+    mi, ms, ni, ns, col, train_ids = shortlist(models, ids, data)
     from vote_check import capacity, adjust_test
     def rank(raw):
         scores = np.hstack([capacity(mi, raw), ns])
