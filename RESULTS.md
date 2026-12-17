@@ -415,3 +415,16 @@ python full20/competition81.py . full20/competition81.json
 python full20/cache81.py . full20/cache81.npz
 python full20/build_gap81.py . full20/cache81.npz full20/submissions full20/competition81.json full20/gap81_summary.json
 ```
+
+### E20 without F (files 82, 83) -- below file 81
+
+F20 could not be recovered (SageMaker StartNotebookInstance denied by an explicit IAM deny on 12-18).
+Codex built candidates that move F's 0.2 onto E20 (B20 0.3, D20 0.3, E20 0.4, no F):
+
+| File | Date/vote blend | SHA-256 | Submitted (KST) | Kaggle public |
+|---|---:|---|---|---:|
+| 82_full20_B20D20E20x4_votes75 | 0.75 | `f835e6550f4a1f9423215631c78a579b1a6ffe9d5c15f1cdb81f0a29c37006c5` | 12-18 08:3x | 0.86332 |
+| 83_full20_B20D20E20x4_votes50 | 0.50 | `d602951d50d69dfc8e5d5d748c7584c83e20ec8499d8063657c8e3bfa650b966` | 12-18 08:3x | 0.86252 |
+
+Dropping the original F costs 0.40pp (81 vs 82): the 18k-trained F still adds diversity. File 81 (0.86735) stays final.
+The base variant (`final_B20_D20_E20`, no date/vote blend) was not submitted.
