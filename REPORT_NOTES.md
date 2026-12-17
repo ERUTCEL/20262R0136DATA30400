@@ -258,3 +258,7 @@ The 75% variant reallocates the original F weight to E20. Compared with file 81,
 The full calibration rescued 47 queries and lost 25. Recall rose from 0.807 to 0.853 on the 1,000 queries with a matching memory and fell from 0.661 to 0.637 on the other 1,000. A constant offset with the same average memory allocation achieved 0.7410. The reference used the same shortlist and capacity correction. Calibration excluded missing targets during fitting and counted them as misses in evaluation. Several methods were explored on the same folds. The 3-vs-2 proxy uses older encoders, while the 5-vs-5 predictions use file 81 models. Do not add these gains to the public score.
 
 In full20/competition81.json the sensitivity keys encode vote blend and memory-score offset. Entries give correct counts [total, with memory, without memory] for reference, half blend, full calibration and fixed share, in that order. These nine perturbations reuse the same queries.
+
+### Removing the original F (public results, 2026-12-18)
+
+File 81 to 82 held the 75% blend fixed and reallocated F's 0.2 to E20. Recall@10 fell by 0.403 percentage points (0.86735 to 0.86332). File 82 to 83 kept those three encoders and reduced the blend to 50%, losing another 0.080 points (0.86252). Only the first comparison isolates the F-to-E20 reallocation. Neither comparison evaluates F20 or the gap variants.
