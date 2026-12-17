@@ -385,3 +385,7 @@ scorer in the Codex work folder, and the 50% output matches file 77 byte for byt
 | 79_full20_votes100 (md5 d5abf87b) | 1.00 | 0.86383 |
 
 The weight is flat between 0.5 and 0.75 and drops at 1.0.
+
+### E20 comparison with file 78 (2026-12-17, 22:37 KST)
+
+The E20 refit replaced only E in file 78. The 75% date/vote blend and weights (B20 0.3, D20 0.3, E20 0.2, original F 0.2) stayed fixed. The verified CSV in `preview_B20_D20_E20_legacyF_votes75` contains 19,858 queries with ten distinct catalogue items each. Its SHA-256 is `8d1f5b33b6c51dbd228e2af6382c95f0b7326016413544e29aec025a7551756e`. Public Recall@10 was pending at this check. File 78 remains the reference at 0.86554.

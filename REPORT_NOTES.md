@@ -232,3 +232,11 @@ Only MiniLM and MPNet were refit on all 20,000 labelled products. Both ran for e
 Files 76 and 77 share the encoders, weights (0.3, 0.3, 0.2, 0.2), shortlists and capacity correction. The metadata change raised public Recall@10 by 1.924 percentage points. The net gain over file 69 was 1.874 points. This comparison does not isolate the contribution of helpful votes alone. The classifier also changes how the dates are represented and scored.
 
 For the 50 shortlisted training products per query, mix the fixed date and threshold terms equally with 0.05 times the clipped log likelihood ratio minus 0.225. Keep the review cosine term and recompute the capacity penalty. The classifier used 18,000 positive pairs and 72,000 within-category negatives. See FULL20_LOG.md for the 3-versus-2 proxy, limitations and CSV digests. The submitted file has SHA-256 efd866976a980994d5369cc5c272f16bc9f7b48504229e30e97462c1d6d30bfb.
+
+## File 78 and E20 comparison (2026-12-17)
+
+The same shortlist gave public Recall@10 of 0.86514, 0.86554 and 0.86383 at 50%, 75% and 100% learned evidence. File 78 gained 1.964 percentage points over file 76 and 1.914 over file 69. The 0.040-point gap over file 77 is small. The comparison changes the entire metadata correction, including date features. It does not identify the effect of helpful votes alone.
+
+File 78 retained the original E and F encoders. The E20 experiment replaces E alone and keeps the 75% blend. Keep its result separate from the 18k validation analysis and the file 78 public score.
+
+E20 mean training loss fell from 2.5340 to 1.6251 over four epochs on all 20,000 products. The unordered top-ten set changed for 9,120 of 19,858 queries relative to file 78 (45.93%). This measures prediction changes only. Measuring the effect on Recall@10 requires a public score for the E20 CSV. The run had no held-out validation set.

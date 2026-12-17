@@ -1,11 +1,11 @@
-# Full-data experiments 76 and 77
+# Full-data experiments 76–79
 
-The two submissions use the same four encoders. MiniLM and MPNet were refit on all 20,000 products.
+These four submissions use the same four encoders. MiniLM and MPNet were refit on all 20,000 products.
 The two RoBERTa models retain their original weights. File 76 scored 0.84590 on the public leaderboard.
 File 77 changed the metadata correction and scored 0.86514, a gain of 1.924 percentage points.
 The refit includes the original validation products, so there is no held-out score for these runs.
 
-## Build the two CSVs
+## Build files 76 and 77
 
 Use Python 3.10+ with the repository requirements. Run the commands in the repository root.
 Use the course data and the original seed-42 split in `data/`, including train_gold.json, train_split.json,
@@ -43,3 +43,18 @@ Running its code cell launches a GPU queue with a 24-hour limit, a fixed course 
 instance shutdown on exit. B20 and D20 are the first two exports. Keep the corresponding ZIPs from
 `full20_v16/` for local scoring. Mixed precision can change results between training runs. The hashes above
 identify the original predictions. The repository excludes the course data, exports and generated CSVs.
+
+## File 78 and the controlled E20 comparison
+
+With only B20 and D20 in the export pool and the original E and F in checkpoints,
+`python full20/make_full20_submission.py --votes75` adds the 75% blend from file 78
+(public Recall@10 0.86554). Its SHA-256 is
+`d5e5c229a86df907dc0ad936891487e5a3bb0decf9b95f0341c9c29caa5e54f9`.
+File 79 used 100% and scored 0.86383.
+
+After E20 finishes, run
+`python full20/make_full20_submission.py --compare-e20 --add /path/to/full20_E20.zip`.
+This fixes weights at B20 0.3, D20 0.3, E20 0.2 and original F 0.2. Only the E checkpoint
+changes relative to file 78. The 75% variant is in
+`full20/submissions/preview_B20_D20_E20_legacyF_votes75/`. Check build.json for its input
+and output hashes. It is a separate experiment with no inherited leaderboard score.

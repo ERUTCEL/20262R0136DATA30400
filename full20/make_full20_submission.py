@@ -91,7 +91,7 @@ def bank_lse(q, catalog):
     return lse.astype(np.float32)
 
 
-def score(models, ids, data, with_votes=False):
+def score(models, ids, data, with_votes=False, votes75=False):
     # Timestamp, overlap and product-capacity terms from analysis/make_sub_claim.py.
     train_ids = ids["train"] + [q["item_id"] for q in load(data / "val_split.json")]
     lookup = {v: i for i, v in enumerate(ids["catalog"])}
@@ -153,9 +153,13 @@ def score(models, ids, data, with_votes=False):
             raise ValueError("Non-finite candidate score")
         return np.take_along_axis(np.hstack([col[mi], ni]), np.argsort(-scores, axis=1)[:, :10], axis=1)
     yield "base", rank(ms)
-    if with_votes:
+    if with_votes or votes75:
         print("Checking alternate review-date and helpful-vote ranking", flush=True)
-        yield "votes50", rank(adjust_test(data, ids, train_ids, mi, ms))
+        half = adjust_test(data, ids, train_ids, mi, ms)
+        if votes75:
+            yield "votes75", rank(ms + .75 * ((half - ms) / .5))
+        if with_votes:
+            yield "votes50", rank(half)
 
 
 def validate(path, ids):
@@ -175,8 +179,12 @@ def main():
     ap.add_argument("--add", type=Path, nargs="*", default=[])
     ap.add_argument("--final", action="store_true", help="Use after training ends")
     ap.add_argument("--verify-only", action="store_true", help="Back up new ZIPs without ranking")
-    ap.add_argument("--with-votes", action="store_true", help="Also write a separate 50% date/vote blend")
+    ap.add_argument("--with-votes", action="store_true", help="Also write a separate 50%% date/vote blend")
+    ap.add_argument("--votes75", action="store_true", help="Also score the 75%% date/vote blend")
+    ap.add_argument("--compare-e20", action="store_true", help="Swap only E for E20 in file 78, retaining the original F")
     args = ap.parse_args()
+    if args.compare_e20:
+        args.votes75 = True
     data = args.root / "data"
     ids, hashes = check(data)
     pool = HERE / "verified_exports"
@@ -192,6 +200,11 @@ def main():
     if not {"B20", "D20"} <= archives.keys():
         raise ValueError("B20 and D20 required")
     weights = models_for(archives)
+    if args.compare_e20:
+        if "E20" not in archives:
+            raise ValueError("E20 export required for this comparison")
+        archives = {k: archives[k] for k in ("B20", "D20", "E20")}
+        weights = {"B20": .3, "D20": .3, "E20": .2, "emb11_F": .2}
     models = {}
     digests = {}
     for name, w in weights.items():
@@ -220,13 +233,17 @@ def main():
     out = HERE / "submissions"
     out.mkdir(exist_ok=True)
     base = out / (("final_" if args.final else "preview_") + "_".join(k for k in EPOCHS if k in archives))
+    if args.compare_e20:
+        base = base.with_name(base.name + "_legacyF")
     destinations = {"base": base}
+    if args.votes75:
+        destinations["votes75"] = base.with_name(base.name + "_votes75")
     if args.with_votes:
         destinations["votes50"] = base.with_name(base.name + "_votes50")
     if all(f.exists() for f in destinations.values()):
         outputs = ((key, None) for key in destinations)
     else:
-        outputs = score(models, ids, data, args.with_votes)
+        outputs = score(models, ids, data, args.with_votes, args.votes75)
     for key, top in outputs:
         save_result(destinations[key], top, ids, weights, digests, hashes, args.final, key)
 
