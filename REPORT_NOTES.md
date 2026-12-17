@@ -240,3 +240,7 @@ The same shortlist gave public Recall@10 of 0.86514, 0.86554 and 0.86383 at 50%,
 File 78 retained the original E and F encoders. The E20 experiment replaces E alone and keeps the 75% blend. Keep its result separate from the 18k validation analysis and the file 78 public score.
 
 E20 mean training loss fell from 2.5340 to 1.6251 over four epochs on all 20,000 products. The unordered top-ten set changed for 9,120 of 19,858 queries relative to file 78 (45.93%). This measures prediction changes only. Measuring the effect on Recall@10 requires a public score for the E20 CSV. The run had no held-out validation set.
+
+### File 81 public result (2026-12-17, 23:19 KST)
+
+Replacing E with E20 raised public Recall@10 from 0.86554 to 0.86735 (+0.181 percentage points). B20, D20, the original F, all four weights and the 75% date/vote blend stayed fixed. The submission archive and current final CSV match the E20 comparison digest in FULL20_LOG.md. Use the five-digit scores to compute the difference before rounding the table entries to 0.8655 and 0.8674. File 81 is the reference for testing a later replacement of F alone.
