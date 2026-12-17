@@ -29,7 +29,8 @@ probe that removes all training products showed where points were lost: the memo
 queries about new products and identified the exact training product poorly. The review dates fixed much of both and
 raised the score from 0.805 to 0.846. Blending in a small classifier that compares the review dates and helpful-vote
 counts of the two review sets, on top of encoders refit on all 20{,}000 training products, raised it further. The
-final system reaches a public Kaggle Recall@10 of \textbf{0.86735},
+final system, after a per-query reallocation of the top-10 slots between training and new products, reaches a public
+Kaggle Recall@10 of \textbf{0.87108},
 compared with 0.198 for BM25, 0.357 for off-the-shelf dense retrieval and 0.395 for dense retrieval followed by a
 learning-to-rank cross-encoder. We also report the ideas that did not transfer from validation to the leaderboard and
 explain why.
@@ -68,7 +69,7 @@ most of the gaps between val and leaderboard scores.
 \node[box, right=8mm of enc, yshift=-10mm, minimum width=36mm] (mem) {$+\lambda(\cos(q, r_i)-\tau)$\\review memory (train products)};
 \node[box, fill=green!8, right=6mm of is, minimum width=22mm] (ens) {weighted sum\\$0.3s_B{+}0.3s_D$\\$+0.2s_E{+}0.2s_F$};
 \node[box, fill=yellow!12, right=5mm of ens, minimum width=26mm] (date) {train products:\\$(1{-}\gamma)\,$date terms\\$+\,\gamma\,$learned date/vote\\evidence};
-\node[box, fill=yellow!12, below=4mm of date, minimum width=26mm] (cap) {capacity penalty\\one query per\\train product};
+\node[box, fill=yellow!12, below=4mm of date, minimum width=26mm] (cap) {capacity penalty\\+ per-query slot\\allocation};
 \node[box, fill=green!15, right=5mm of date] (out) {top-10\\product IDs};
 \node[box, fill=gray!8, below=4mm of mem, minimum width=36mm, font=\scriptsize] (tg) {train\_gold reviews $r_i$ (text, dates) of 20k products};
 \draw[arr] (q) -- (enc); \draw[arr] (p) -- (enc);
@@ -139,6 +140,15 @@ test query and apply one inverted-softmax step restricted to them:
 $S(q,i) \leftarrow S(q,i) - \tfrac{\alpha_c}{\beta_c}\big(\log\sum_{q'}e^{\beta_c S(q',i)} - \text{median}\big)$.
 Unlike the Sinkhorn variants of Section~\ref{sec:val}, it touches only training products and uses the final scores
 (including dates), where the true matches are sharp.
+
+\textbf{Per-query slot allocation.} The top 10 mixes training products (scored with the memory) and new products
+(scored from metadata only), and the two scores are not on one scale. How many slots each side deserves differs per
+query: when the best training product is far ahead of the others, the query is probably about it. A listwise linear
+re-scorer (softmax over each query's 50 training and 10 other candidates, L2 penalty) is fitted on the 3-vs-2 proxy.
+Its features are within-query contrasts only: the score, a training-product indicator and their product, and the
+spreads of the top training and top other scores (1st vs.\ 5th and 10th, and the two 10th scores). The order within each
+group is kept. Because the proxy's share of seen products differs from the test, a common offset then fixes the
+average number of training products in the top 10 to that of the unadjusted ranking (3.98).
 
 \textbf{Ensemble of different backbones.} The four models are a small (MiniLM-L6, 22M), a base (MPNet, 110M) and a
 large (RoBERTa, 355M) encoder; F is E trained for four more epochs. Errors of different architectures are only partly
@@ -241,8 +251,12 @@ memory scores 0.6525 there). Grey rows were tried and rejected.}
 & + learned date/vote evidence, $\gamma=0.5$ & -- & 0.8651 \\
 & + learned date/vote evidence, $\gamma=0.75$ & -- & 0.8655 \\
 & \quad learned evidence only, $\gamma=1.0$ & -- & 0.8638 \\
-& \textbf{+ E refit on all 20k products, $\gamma=0.75$ (final)} & -- & \textbf{0.8674} \\
+& + E refit on all 20k products, $\gamma=0.75$ & -- & 0.8674 \\
 & \quad same, original F dropped (E20 weight 0.4) & -- & 0.8633 \\
+\midrule
+\multirow{3}{*}{Slot allocation} & re-scorer, free share & (0.745) & 0.8606 \\
+& half re-scorer, half previous score & (0.743) & 0.8651 \\
+& \textbf{re-scorer, share fixed to 3.98 (final)} & (0.739) & \textbf{0.8711} \\
 \midrule
 \multirow{8}{*}{Rejected} & \color{gray} ``Exclude train products'' (fine-tuned bi-encoder) & \color{gray}0.6545 & \color{gray}0.3184 \\
 & \color{gray} Sparse Sinkhorn (iterated IS) on B+D+E, 1 / 2 iterations & \color{gray}0.82 & \color{gray}0.79 / 0.76 \\
@@ -264,7 +278,7 @@ not beat the strong retriever: a listwise-loss retrain (val 0.6265 vs.\ 0.6355) 
 listwise on hard negatives of the ensemble. Alone it reached only 0.667 on val against 0.752 for the ensemble, and fused
 with it +0.4pp.
 
-The largest gains come from five sources. (1) \emph{Training the retriever}: the v7 recipe (category batches,
+The largest gains come from six sources. (1) \emph{Training the retriever}: the v7 recipe (category batches,
 re-mined negatives, augmentation, review loss) lifts MiniLM from 0.573 to 0.6275 on val. Moving to MPNet adds another
 6pp, and only 2 epochs were needed. (2) \emph{The review memory}: +4.5pp on Kaggle for B. Lowering $\tau$ from 0.60 to
 0.48 kept helping, and the curve flattens below 0.48 (0.7452 at $\tau=0.44$ vs.\ 0.7451 at $0.48$ for C).
@@ -281,7 +295,9 @@ products with comparison reviews (0.639 to 0.841); products without them lost 4.
 $\gamma=0.5$. The leaderboard showed the same trade-off: $\gamma=1$ was 0.17pp below $\gamma=0.75$. Refitting B and D on
 all 20{,}000 products alone did not change the score ($-$0.05pp); replacing only E by its 20k refit, with everything
 else fixed, added 0.18pp (0.8655 to 0.8674), while also dropping the 18k-trained F lost 0.40pp (0.8633): the older model still adds diversity. Neither effect can be measured offline because no held-out products
-remain.
+remain. (6) \emph{Per-query slot allocation}: +0.37pp (0.8674 to 0.8711) when the overall share of training products is
+kept, but $-$0.67pp when the re-scorer also sets that share. On the proxy (baseline 0.734) all three variants gained
+0.5--1.1pp; only the share-preserving one transferred, the same lesson as Section~\ref{sec:val}.
 
 %--------------------------------------------------------------------------------------------------
 \section{Where the Points Are Lost}\label{sec:loss}
@@ -377,7 +393,8 @@ export, and the scoring in \texttt{analysis/make\_sub\_claim.py}). Every stage i
 GPU training in mixed precision is not bit-for-bit deterministic, so the exported embeddings of the models are
 released (link in the README). With them, a fresh clone and the course data reproduce the 0.8464 file byte for byte
 on a CPU in 5--10 minutes. The full-data refit and the learned date/vote evidence are in \texttt{full20/} (training
-notebook, scorer, classifier; \texttt{make\_full20\_submission.py --compare-e20} writes the final file) and
+notebook, scorer, classifier; \texttt{make\_full20\_submission.py -{}-compare-e20} writes the full-data ensemble, and
+\texttt{build\_gap81.py} the final slot allocation) and
 \texttt{analysis/full20\_vote\_sweep.py} (the $\gamma$ sweep). The embeddings of the three refits are released as well
 (GitHub release v1.1). All seeds are fixed to 42, and every experiment in this report has its script in the repository and its
 numbers in \texttt{RESULTS.md}.

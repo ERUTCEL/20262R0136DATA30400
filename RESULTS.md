@@ -428,3 +428,21 @@ Codex built candidates that move F's 0.2 onto E20 (B20 0.3, D20 0.3, E20 0.4, no
 
 Dropping the original F costs 0.40pp (81 vs 82): the 18k-trained F still adds diversity. File 81 (0.86735) stays final.
 The base variant (`final_B20_D20_E20`, no date/vote blend) was not submitted.
+
+### Query-specific top-10 allocation on file 81 (files 84-86) -- new best 0.87108
+
+Codex's `full20/competition81.py` fits a small listwise linear re-scorer (softmax over each query's 60 candidates,
+L2 1.5) on the 3/2 proxy with the 18k encoders. Its features are within-query contrasts only: the file-81 score, a
+train-product indicator and their product, and the spreads of the top memory and catalog scores (1st vs 5th and 10th,
+10th memory vs 10th catalog). It decides per query how many of the 10 slots go to training (memory) products;
+the order inside each group is unchanged. `full20/build_gap81.py` writes the variants from file 81's cached scores.
+
+| File | Variant | SHA-256 | Submitted (KST) | Kaggle public |
+|---|---|---|---|---:|
+| 84_full20_81_gap50 | half file-81 scores, half re-scored | `edc734fac4b7543cebbb23341925dee1def045ce26cc9e1a789adbecde54142a` | 12-18 08:4x | 0.86514 |
+| **85_full20_81_gap_fixed** | re-scored, memory share fixed to file 81's (3.98 of 10 slots on average) | `81065921a5017ce27d808ee8686e42496faf5d6faaee4e14b1f6a103334a40c2` | 12-18 08:4x | **0.87108** |
+| 86_full20_81_gap100 | re-scored, free share | `13c86e5b23481a64aab8254461c69dcbf86627fa0a4913ebd830ecbb957da269` | 12-18 08:4x | 0.86061 |
+
+Moving slots between queries while keeping the overall memory share gains +0.37pp; letting the proxy-fitted model
+also change the overall share loses 0.67pp (the 3-vs-2 proxy has a different seen/unseen balance than the test).
+File 85 is now `submissions/2022130213_final.csv`.
