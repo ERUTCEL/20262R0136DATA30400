@@ -134,6 +134,12 @@ the embeddings for file 69 are available in release v1.0:
   reproduces file 69 byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
 - `bi7_B/`, `bi7_C/`, `bi9_D/`, `bi10_E/`, `bi11_F/` — trained models (optional). Unpack into
   `checkpoints/` to skip training and re-export the embeddings (stage 7).
+- Final file 78 (0.86554): GitHub release **v1.1**,
+  https://github.com/ERUTCEL/20262R0136DATA30400/releases/tag/v1.1 — `full20_B20.zip` (70 MB) and
+  `full20_D20.zip` (139 MB), the embeddings of B and D refit on all 20,000 products, with
+  `SHA256SUMS_full20.txt`. Put both ZIPs in `full20/verified_exports/`, unzip v1.0 as above (for E and F),
+  then `python analysis/full20_vote_sweep.py OUT 0.75` writes `OUT/full20_votes075.csv` = file 78
+  (md5 `710c34ad2f88243bd15c335e030a4630`); `0.5` gives file 77 (md5 `49fd481d2bc3af8521dd3e9598f0c21a`).
 
 ## Pretrained models
 

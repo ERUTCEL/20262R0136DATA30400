@@ -10,7 +10,8 @@ The refit includes the original validation products, so there is no held-out sco
 Use Python 3.10+ with the repository requirements. Run the commands in the repository root.
 Use the course data and the original seed-42 split in `data/`, including train_gold.json, train_split.json,
 val_split.json, test_queries.json and catalog.json. Obtain `checkpoints/emb10_E` and `checkpoints/emb11_F`
-from release v1.0. B20 and D20 require separate exports from the training run below.
+from release v1.0. The B20 and D20 exports are attached to release v1.1 (`full20_B20.zip`, `full20_D20.zip`,
+checked by `SHA256SUMS_full20.txt`); they can also be regenerated with the training run below.
 
 Use a clean full20 directory with only the two indicated ZIPs for this comparison. The scorer automatically
 includes other verified exports when present and divides each family's weight among its available models.
