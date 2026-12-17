@@ -1,9 +1,11 @@
-"""Reuse Codex's full20 scorer once, cache candidates, write date/vote-blend variants at several weights."""
+"""Reuse the full20 scorer once, cache candidates, write date/vote-blend variants at several weights."""
 import csv, hashlib, sys
 from pathlib import Path
 
-CODEX = Path(r"C:/Users/최강연/Documents/ChatGPT/New project/DATA304_research")
-ROOT = Path(r"C:/Users/최강연/Documents/20262R0136DATA30400")
+# Usage (repo root): python analysis/full20_vote_sweep.py OUT_DIR 0.5 0.75 1.0
+# The final file (78) is OUT_DIR/full20_votes075.csv; 0.5 reproduces file 77 byte for byte.
+ROOT = Path(__file__).resolve().parent.parent
+CODEX = ROOT / "full20"  # scorer, classifier and verified_exports/ (B20, D20 ZIPs) from full20/README.md
 OUT = Path(sys.argv[1])
 WEIGHTS = [float(w) for w in sys.argv[2:]] or [0.5, 0.75, 1.0]
 sys.path.insert(0, str(CODEX))

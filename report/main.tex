@@ -27,7 +27,9 @@ queries describe different products). About half of the test products also appea
 the reviews were written, and a capacity penalty lets each training product answer at most one query. A leaderboard
 probe that removes all training products showed where points were lost: the memory pulled training products into
 queries about new products and identified the exact training product poorly. The review dates fixed much of both and
-raised the score from 0.805 to 0.838. The final system reaches a public Kaggle Recall@10 of \textbf{0.84640},
+raised the score from 0.805 to 0.846. Blending in a small classifier that compares the review dates and helpful-vote
+counts of the two review sets, on top of encoders refit on all 20{,}000 training products, raised it further. The
+final system reaches a public Kaggle Recall@10 of \textbf{0.86554},
 compared with 0.198 for BM25, 0.357 for off-the-shelf dense retrieval and 0.395 for dense retrieval followed by a
 learning-to-rank cross-encoder. We also report the ideas that did not transfer from validation to the leaderboard and
 explain why.
@@ -60,12 +62,12 @@ most of the gaps between val and leaderboard scores.
   arr/.style={-{Latex[length=2mm]}, thick}]
 \node[box, fill=blue!6] (q) {5 reviews\\(first 50 words each,\\joined by `` | '')};
 \node[box, fill=blue!6, below=6mm of q] (p) {product metadata\\(title, store,\\features, description)};
-\node[box, fill=orange!10, right=8mm of q, yshift=-6.5mm, minimum width=30mm] (enc) {4 fine-tuned bi-encoders\\B MiniLM-L6 \;\; D MPNet\\E, F RoBERTa-large};
+\node[box, fill=orange!10, right=8mm of q, yshift=-6.5mm, minimum width=30mm] (enc) {4 fine-tuned bi-encoders\\B MiniLM-L6 \;\; D MPNet\\(refit on all 20k)\\E, F RoBERTa-large};
 \node[box, right=8mm of enc, yshift=10mm, minimum width=36mm] (cos) {$\cos(q, m_i)$\\query vs.\ product text};
 \node[box, right=8mm of enc, minimum width=36mm] (is) {$-\frac{\alpha}{\beta}\log\sum_{q'}e^{\beta\cos(q', m_i)}$\\inverted softmax (test bank)};
 \node[box, right=8mm of enc, yshift=-10mm, minimum width=36mm] (mem) {$+\lambda(\cos(q, r_i)-\tau)$\\review memory (train products)};
 \node[box, fill=green!8, right=6mm of is, minimum width=22mm] (ens) {weighted sum\\$0.3s_B{+}0.3s_D$\\$+0.2s_E{+}0.2s_F$};
-\node[box, fill=yellow!12, right=5mm of ens, minimum width=26mm] (date) {train products:\\$+w_t\,\mathrm{near}+w_o\,\mathrm{overlap}$\\(review dates)};
+\node[box, fill=yellow!12, right=5mm of ens, minimum width=26mm] (date) {train products:\\$(1{-}\gamma)\,$date terms\\$+\,\gamma\,$learned date/vote\\evidence};
 \node[box, fill=yellow!12, below=4mm of date, minimum width=26mm] (cap) {capacity penalty\\one query per\\train product};
 \node[box, fill=green!15, right=5mm of date] (out) {top-10\\product IDs};
 \node[box, fill=gray!8, below=4mm of mem, minimum width=36mm, font=\scriptsize] (tg) {train\_gold reviews $r_i$ (text, dates) of 20k products};
@@ -79,9 +81,10 @@ most of the gaps between val and leaderboard scores.
 }
 \caption{Framework of the final solution. Every model embeds the query and all 50{,}000 products. Its cosine scores are
 corrected by the inverted softmax and the review memory, and the four corrected score matrices are summed with fixed
-weights. For the 20{,}000 training products the score then adds two review-date terms, and a capacity penalty lets
-each training product answer at most one test query. Hyper-parameters: $\beta=20$, $\alpha=0.5$, $\lambda=0.5$,
-$\tau=0.22$, $w_t=0.04$, $w_o=0.05$; capacity $\beta_c=20$, $\alpha_c=0.5$.}
+weights. For the 20{,}000 training products the score then adds review-date evidence: the two hand-set date terms,
+blended with the output of a classifier on review dates and helpful votes. A capacity penalty lets each training
+product answer at most one test query. Hyper-parameters: $\beta=20$, $\alpha=0.5$, $\lambda=0.5$, $\tau=0.22$,
+$w_t=0.04$, $w_o=0.05$, $\gamma=0.75$; capacity $\beta_c=20$, $\alpha_c=0.5$.}
 \label{fig:framework}
 \end{figure}
 
@@ -117,6 +120,18 @@ $w_t\cdot\mathrm{near}(q,i)$ with $\mathrm{near}=-\log(1+\min_{a,b}|t_a-t_b|)$, 
 of a query review and a training review. The second is $w_o\cdot\mathrm{overlap}(q,i)$, the length of the intersection
 of the two date ranges divided by the shorter range, clipped to $[-1,1]$. Dates also penalise training products from
 the wrong period, so they reduce the memory's damage to queries about new products as well.
+
+\textbf{Learned date and vote evidence.} The two date terms are hand-set and use only two statistics. We also trained a
+small gradient-boosted classifier (scikit-learn \texttt{HistGradientBoosting}, 110 trees of at most 15 leaves) to decide
+whether two review sets belong to the same product. Its input is only metadata, never text: 13 statistics of the two
+sets of dates (closest gap, overlap, differences of mean, median, start and end, spans) and summaries of
+$\log(1+\text{helpful votes})$ (differences of mean, min, max and spread, closest pair). Positives are the 3/2 halves of
+the 18{,}000 training-split products, and negatives pair them with four other products of the same leaf category. For
+a candidate training product its log-odds $\ell$ (shifted by $\log 4$, clipped to $\pm7$) give
+$e_{\text{new}} = 0.05\,\ell - 0.225$, which replaces the hand-set terms
+$e_{\text{old}} = -0.11 + w_t\,\mathrm{near} + w_o\,\mathrm{overlap}$ in the proportion $\gamma$:
+$S \leftarrow S + \gamma\,(e_{\text{new}} - e_{\text{old}})$. Only the top 50 training products of each query are
+re-scored, so the candidate list is unchanged.
 
 \textbf{Capacity penalty.} Each training product can be the answer to at most one test query. A product that one query
 matches very strongly is therefore unlikely to be the answer of another. We keep the top 50 training products of every
@@ -171,7 +186,10 @@ chunk size (12 for RoBERTa-large), so a batch of 64 fits on one 24\,GB NVIDIA L4
 
 \textbf{Schedule.} AdamW (weight decay 0.01), learning rate $2\times10^{-5}$ with 6\% linear warm-up and linear decay. B: MiniLM, 8 epochs, batch 64.
 C/D: MPNet, 2 epochs at batch 16 (C), then 6 more at batch 64 (D). E: RoBERTa-large, 4 epochs, batch 64; F: E for 4
-more epochs. Training times on the L4 were 25\,min (B), 2.4\,h (D), 2.8\,h (E) and 2.9\,h (F). All seeds (Python,
+more epochs. Training times on the L4 were 25\,min (B), 2.4\,h (D), 2.8\,h (E) and 2.9\,h (F). For the final system,
+B and D were refit from the pretrained checkpoints on all 20{,}000 training products (train and val merged), 8 epochs
+each with the same recipe (31\,min and 3.4\,h including export); this removes the held-out set, so these two refits
+were judged only on the leaderboard. All seeds (Python,
 NumPy, PyTorch, CUDA) are fixed to 42. After training, embeddings are exported once, and all scoring, tuning and
 ensembling run on CPU.
 
@@ -217,7 +235,12 @@ memory scores 0.6525 there). Grey rows were tried and rejected.}
 \multirow{4}{*}{Dated memory} & + review-date proximity ($w_t$, $\tau=0.22$) & (0.6965) & 0.8379 \\
 & + date-range overlap ($w_o$) & (0.703) & 0.8452 \\
 & \quad + capacity penalty only (no overlap) & -- & 0.8432 \\
-& \textbf{+ overlap + capacity penalty (final)} & -- & \textbf{0.8464} \\
+& + overlap + capacity penalty & -- & 0.8464 \\
+\midrule
+\multirow{4}{*}{Full data + votes} & B, D refit on all 20k products, same scoring & -- & 0.8459 \\
+& + learned date/vote evidence, $\gamma=0.5$ & -- & 0.8651 \\
+& \textbf{+ learned date/vote evidence, $\gamma=0.75$ (final)} & -- & \textbf{0.8655} \\
+& \quad learned evidence only, $\gamma=1.0$ & -- & 0.8638 \\
 \midrule
 \multirow{8}{*}{Rejected} & \color{gray} ``Exclude train products'' (fine-tuned bi-encoder) & \color{gray}0.6545 & \color{gray}0.3184 \\
 & \color{gray} Sparse Sinkhorn (iterated IS) on B+D+E, 1 / 2 iterations & \color{gray}0.82 & \color{gray}0.79 / 0.76 \\
@@ -239,7 +262,7 @@ not beat the strong retriever: a listwise-loss retrain (val 0.6265 vs.\ 0.6355) 
 listwise on hard negatives of the ensemble. Alone it reached only 0.667 on val against 0.752 for the ensemble, and fused
 with it +0.4pp.
 
-The largest gains come from three sources. (1) \emph{Training the retriever}: the v7 recipe (category batches,
+The largest gains come from five sources. (1) \emph{Training the retriever}: the v7 recipe (category batches,
 re-mined negatives, augmentation, review loss) lifts MiniLM from 0.573 to 0.6275 on val. Moving to MPNet adds another
 6pp, and only 2 epochs were needed. (2) \emph{The review memory}: +4.5pp on Kaggle for B. Lowering $\tau$ from 0.60 to
 0.48 kept helping, and the curve flattens below 0.48 (0.7452 at $\tau=0.44$ vs.\ 0.7451 at $0.48$ for C).
@@ -249,7 +272,13 @@ adds 0.3pp to B+D+E. The weights for the final ensemble were the second-best poi
 best 0.754). We kept the less skewed weights because the two differ by one query in 2{,}000. (4) \emph{Review dates
 in the memory}: +3.3pp from date proximity alone and +4.2pp with the overlap term and the capacity penalty
 (Section~\ref{sec:loss}). With dates, the best memory threshold dropped from $\tau=0.48$ to $0.22$: the date terms
-now reject wrong training products, so the text threshold can admit more of the right ones.
+now reject wrong training products, so the text threshold can admit more of the right ones. (5) \emph{Learned
+date and vote evidence}: +1.9pp (0.8459 to 0.8651 at $\gamma=0.5$, 0.8655 at $0.75$). On the 3-vs-2 proxy built from
+the 2{,}000 val products it raised Recall@10 from 0.660 to 0.720 ($\gamma=0.5$) and 0.741 ($\gamma=1$), all of it on
+products with comparison reviews (0.639 to 0.841); products without them lost 4.1pp at $\gamma=1$ but only 0.5pp at
+$\gamma=0.5$. The leaderboard showed the same trade-off: $\gamma=1$ was 0.17pp below $\gamma=0.75$. Refitting B and D on
+all 20{,}000 products alone did not change the score ($-$0.05pp); its effect cannot be measured offline because no
+held-out products remain.
 
 %--------------------------------------------------------------------------------------------------
 \section{Where the Points Are Lost}\label{sec:loss}
@@ -341,10 +370,12 @@ optimistic. Each change we kept was worth several times the 0.1--0.3pp differenc
 %--------------------------------------------------------------------------------------------------
 \section{Reproducibility}
 The repository contains the full pipeline (\texttt{run\_pipeline.sh}: split, training of B, C, D, E, F, embedding
-export, and the final scoring in \texttt{analysis/make\_sub\_claim.py}). Every stage is skipped when its output exists.
-GPU training in mixed precision is not bit-for-bit deterministic, so the exported embeddings of the four models are
-released (Google Drive link in the README). With them, a fresh clone and the course data reproduce the submitted file
-byte for byte on a CPU in 5--10 minutes. All seeds are fixed to 42, and every experiment in this report has its
-script under \texttt{analysis/} and its numbers in \texttt{RESULTS.md}.
+export, and the scoring in \texttt{analysis/make\_sub\_claim.py}). Every stage is skipped when its output exists.
+GPU training in mixed precision is not bit-for-bit deterministic, so the exported embeddings of the models are
+released (link in the README). With them, a fresh clone and the course data reproduce the 0.8464 file byte for byte
+on a CPU in 5--10 minutes. The full-data refit and the learned date/vote evidence are in \texttt{full20/} (training
+notebook, scorer, classifier) and \texttt{analysis/full20\_vote\_sweep.py} (the $\gamma$ sweep that writes the final
+file). All seeds are fixed to 42, and every experiment in this report has its script in the repository and its
+numbers in \texttt{RESULTS.md}.
 
 \end{document}

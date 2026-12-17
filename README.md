@@ -4,7 +4,8 @@ Each query is five reviews of one unknown product; the task is to return the 10 
 products out of a catalog of 50,000 (metric: Recall@10).
 
 - Student ID `2022130213`, Kaggle team `korea-dt-08`
-- Best public Recall@10: **0.86514** (file 77, B20 + D20 + E + F with a 50% date and helpful-vote blend).
+- Best public Recall@10: **0.86554** (file 78, B20 + D20 + E + F with a 75% date and helpful-vote blend;
+  built by `analysis/full20_vote_sweep.py`).
 - [Full-data scoring instructions](full20/README.md) and [training log](FULL20_LOG.md)
 - Full experiment log: [`RESULTS.md`](RESULTS.md); method history and failure analysis: [`REPORT_NOTES.md`](REPORT_NOTES.md)
 
@@ -81,7 +82,9 @@ Kaggle scores listed in `RESULTS.md`.
 | + review-date range overlap | – | 0.84520 |
 | + capacity penalty on train products (file 69) | – | 0.84640 |
 | Refit B and D on 20,000 products with the same scoring rule (file 76) | – | 0.84590 |
-| **+ 50% date and helpful-vote blend (file 77)** | – | **0.86514** |
+| + 50% date and helpful-vote blend (file 77) | – | 0.86514 |
+| **+ 75% date and helpful-vote blend (file 78, final)** | – | **0.86554** |
+| 100% date and helpful-vote blend (file 79) | – | 0.86383 |
 
 val numbers are without review memory (validation products have none).
 
