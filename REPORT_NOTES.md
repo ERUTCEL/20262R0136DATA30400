@@ -244,3 +244,7 @@ E20 mean training loss fell from 2.5340 to 1.6251 over four epochs on all 20,000
 ### File 81 public result (2026-12-17, 23:19 KST)
 
 Replacing E with E20 raised public Recall@10 from 0.86554 to 0.86735 (+0.181 percentage points). B20, D20, the original F, all four weights and the 75% date/vote blend stayed fixed. The submission archive and current final CSV match the E20 comparison digest in FULL20_LOG.md. Use the five-digit scores to compute the difference before rounding the table entries to 0.8655 and 0.8674. File 81 is the reference for testing a later replacement of F alone.
+
+### F20 training (2026-12-18 KST)
+
+F20 continued from E20 for four epochs on 20,000 products at a learning rate of 1e-5. Mean training loss was 1.4150, 1.2875, 1.2713 and 1.3140. The final checkpoint was saved and embedding export began at 00:56:49. The third epoch had the lowest training loss. There was no held-out split for selecting an epoch. For comparison with file 81, keep B20, D20 and E20, the 0.3/0.3/0.2/0.2 weights and the 75% date/vote blend fixed and replace the original F with F20.
