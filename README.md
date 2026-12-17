@@ -4,10 +4,11 @@ Each query is five reviews of one unknown product; the task is to return the 10 
 products out of a catalog of 50,000 (metric: Recall@10).
 
 - Student ID `2022130213`, Kaggle team `korea-dt-08`
-- Final submission: `submissions/2022130213_final.csv`, **Kaggle Recall@10 0.84640**
+- Best public Recall@10: **0.86514** (file 77, B20 + D20 + E + F with a 50% date and helpful-vote blend).
+- [Full-data scoring instructions](full20/README.md) and [training log](FULL20_LOG.md)
 - Full experiment log: [`RESULTS.md`](RESULTS.md); method history and failure analysis: [`REPORT_NOTES.md`](REPORT_NOTES.md)
 
-## Final method
+## Reference ensemble (file 69)
 
 ```
 5 reviews ──► query text ──► bi-encoder B (MiniLM-L6)     ──► cosine to 50k product embeddings ─┐
@@ -78,11 +79,16 @@ Kaggle scores listed in `RESULTS.md`.
 | Ensemble B + D + E + F, inverted softmax + review memory | 0.7535 | 0.80471 |
 | + review-date proximity in the memory | – | 0.83794 |
 | + review-date range overlap | – | 0.84520 |
-| **+ capacity penalty on train products (final)** | – | **0.84640** |
+| + capacity penalty on train products (file 69) | – | 0.84640 |
+| Refit B and D on 20,000 products with the same scoring rule (file 76) | – | 0.84590 |
+| **+ 50% date and helpful-vote blend (file 77)** | – | **0.86514** |
 
 val numbers are without review memory (validation products have none).
 
-## Reproduction
+## Reproducing the reference ensemble (file 69)
+
+For files 76 and 77, follow [full20/README.md](full20/README.md). The legacy command below
+writes file 69 to the same student-ID filename. Run it in a separate checkout to preserve later submissions.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
@@ -115,14 +121,14 @@ files below. Use `PYTHON=/path/to/python ./run_pipeline.sh` to select an interpr
 
 GPU training with mixed precision is not bit-for-bit deterministic, and arm C is the epoch-2
 checkpoint of a run that was cut short (the pipeline reproduces it with `--max-steps`). The
-exact artifacts behind the Kaggle score are therefore released:
+the embeddings for file 69 are available in release v1.0:
 
 - Download: GitHub release **v1.0**, https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.0/release_embeddings.zip
   (579 MB, md5 `bed2a59049866b04f894af1ecca533c2`). GitHub refuses files over 100 MB in commits, so the
   embeddings are attached to the release instead.
 - `release_embeddings.zip`: `checkpoints/emb7_B/`, `emb9_D/`, `emb10_E/`, `emb11_F/` — exported embeddings (float16). Unzip in the repository root (it creates them under
   `checkpoints/`); `./run_pipeline.sh` then runs only stage 8 on CPU in about 5-10 minutes and
-  reproduces the submitted file byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
+  reproduces file 69 byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
 - `bi7_B/`, `bi7_C/`, `bi9_D/`, `bi10_E/`, `bi11_F/` — trained models (optional). Unpack into
   `checkpoints/` to skip training and re-export the embeddings (stage 7).
 

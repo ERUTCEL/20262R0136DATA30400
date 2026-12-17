@@ -365,14 +365,12 @@ the course data and `release_embeddings.zip` (the four models' exported embeddin
 
 B and D retrained on all 20,000 train products (train + val merged, no held-out set), 8 epochs each on the
 SageMaker L4 (B20 MiniLM: loss 3.147 -> 2.280; D20 MPNet: 2.652 -> 1.582). Ranked with old E and F embeddings
-(family weights MiniLM 0.3 / MPNet 0.3 / RoBERTa 0.4). Details in `FULL20_LOG.md`; scripts
-(`make_full20_submission.py`, `vote_check.py`) are still in the Codex work folder, not yet in this repo.
+(family weights MiniLM 0.3 / MPNet 0.3 / RoBERTa 0.4). Details in `FULL20_LOG.md`; see [full20/README.md](full20/README.md) for training and scoring.
 
 | File | Recipe | Kaggle public |
 |---|---|---:|
 | `76_full20_B20D20.csv` (md5 c8aae499) | file 69 post-processing on B20+D20+E+F | 0.84590 |
 | **`77_full20_B20D20_votes50.csv`** (md5 49fd481d) | same, plus 50% date/helpful-vote classifier bonus | **0.86514** (new best) |
 
-Retraining alone is flat (-0.05pp vs file 69); the date/vote bonus gives +1.87pp. File 77 is now
-`submissions/2022130213_final.csv`. `run_pipeline.sh` still reproduces file 69 until the full20 code is
-added to the repo.
+File 76 scored 0.050 percentage points below file 69. With the same encoders, the 50% date/vote blend improved Recall@10 by 1.924 percentage points over file 76 and 1.874 points over file 69. File 77 is now
+`submissions/2022130213_final.csv`. `run_pipeline.sh` reproduces file 69. Use `full20/make_full20_submission.py --with-votes` for files 76 and 77.

@@ -1,0 +1,8 @@
+/source/
+/verified_exports/
+/backup_*/
+/full20_v16/
+/DATA304_full20_v16.ipynb
+*.zip
+*.log
+*.csv

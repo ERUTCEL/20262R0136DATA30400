@@ -218,3 +218,17 @@ misses (rank > 200) out of 2,000.
   that helped or misled.
 - 1-2 sentences on the tropical floral shower curtain (assignment PDF,
   Figure 1) creating a relaxing bathroom atmosphere.
+
+## File 77 (2026-12-17) — public leaderboard evidence for the final revision
+
+| File | Encoders | Review metadata | Public Recall@10 |
+|---|---|---|---:|
+| 69 | B, D, E, F | Date proximity and overlap | 0.84640 |
+| 76 | B20, D20, E, F | Same as 69 | 0.84590 |
+| 77 | B20, D20, E, F | Equal blend of the date rule and a learned date/helpful-vote score | **0.86514** |
+
+Only MiniLM and MPNet were refit on all 20,000 labelled products. Both ran for eight epochs. The two RoBERTa encoders retained their development weights. No independent validation score is available for this refit. The original 2,000 validation products entered training.
+
+Files 76 and 77 share the encoders, weights (0.3, 0.3, 0.2, 0.2), shortlists and capacity correction. The metadata change raised public Recall@10 by 1.924 percentage points. The net gain over file 69 was 1.874 points. This comparison does not isolate the contribution of helpful votes alone. The classifier also changes how the dates are represented and scored.
+
+For the 50 shortlisted training products per query, mix the fixed date and threshold terms equally with 0.05 times the clipped log likelihood ratio minus 0.225. Keep the review cosine term and recompute the capacity penalty. The classifier used 18,000 positive pairs and 72,000 within-category negatives. See FULL20_LOG.md for the 3-versus-2 proxy, limitations and CSV digests. The submitted file has SHA-256 efd866976a980994d5369cc5c272f16bc9f7b48504229e30e97462c1d6d30bfb.
