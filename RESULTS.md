@@ -399,3 +399,7 @@ The E20 refit replaced only E in file 78. The 75% date/vote blend and weights (B
 
 Only E changed (RoBERTa-large refit on all 20,000 products, 4 epochs, E20 ZIP SHA-256 `f51446a7...`):
 +0.181pp over file 78. File 81 is now `submissions/2022130213_final.csv`. F20 (E20 continued) is training.
+
+### Three-model local candidates (2026-12-18, 04:54 KST)
+
+The notebook was stopped and AWS denied startup for export recovery. F20 finished training, but its export has not been verified. With only B20, D20 and E20 available, `--final --with-votes --votes75` produced three validated candidates with weights 0.3, 0.3 and 0.4. The baseline, 50% and 75% variants have no recorded public scores. FULL20_LOG.md section 11 lists the CSV hashes. File 81 (0.86735) remains the selected submission.

@@ -248,3 +248,7 @@ Replacing E with E20 raised public Recall@10 from 0.86554 to 0.86735 (+0.181 per
 ### F20 training (2026-12-18 KST)
 
 F20 continued from E20 for four epochs on 20,000 products at a learning rate of 1e-5. Mean training loss was 1.4150, 1.2875, 1.2713 and 1.3140. The final checkpoint was saved and embedding export began at 00:56:49. The third epoch had the lowest training loss. There was no held-out split for selecting an epoch. For comparison with file 81, keep B20, D20 and E20, the 0.3/0.3/0.2/0.2 weights and the 75% date/vote blend fixed and replace the original F with F20.
+
+### Interpretation of the three-model candidates (2026-12-18)
+
+The 75% variant reallocates the original F weight to E20. Compared with file 81, the unordered set of ten recommendations changed for 11,201 of 19,858 queries. This measures prediction differences only. A controlled test of F20 still requires its verified export and the 0.3/0.3/0.2/0.2 weights used for file 81. The AWS startup denial gives no evidence about the cause of the stop or the amount of GPU time left.
