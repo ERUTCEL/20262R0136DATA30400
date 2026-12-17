@@ -389,3 +389,13 @@ The weight is flat between 0.5 and 0.75 and drops at 1.0.
 ### E20 comparison with file 78 (2026-12-17, 22:37 KST)
 
 The E20 refit replaced only E in file 78. The 75% date/vote blend and weights (B20 0.3, D20 0.3, E20 0.2, original F 0.2) stayed fixed. The verified CSV in `preview_B20_D20_E20_legacyF_votes75` contains 19,858 queries with ten distinct catalogue items each. Its SHA-256 is `8d1f5b33b6c51dbd228e2af6382c95f0b7326016413544e29aec025a7551756e`. Public Recall@10 was pending at this check. File 78 remains the reference at 0.86554.
+
+### E20 refit (file 81) -- new best 0.86735
+
+| File | Models (weights) | Date/vote blend | SHA-256 | Submitted (KST) | Kaggle public |
+|---|---|---:|---|---|---:|
+| 78_full20_votes75 | B20 0.3, D20 0.3, E 0.2, F 0.2 | 0.75 | `d5e5c229...` (md5 710c34ad) | 12-17 21:3x | 0.86554 |
+| **81_full20_B20D20E20F_votes75** | B20 0.3, D20 0.3, **E20** 0.2, F 0.2 | 0.75 | `8d1f5b33b6c51dbd228e2af6382c95f0b7326016413544e29aec025a7551756e` | 12-17 23:19 | **0.86735** |
+
+Only E changed (RoBERTa-large refit on all 20,000 products, 4 epochs, E20 ZIP SHA-256 `f51446a7...`):
++0.181pp over file 78. File 81 is now `submissions/2022130213_final.csv`. F20 (E20 continued) is training.

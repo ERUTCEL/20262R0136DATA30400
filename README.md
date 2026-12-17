@@ -4,8 +4,8 @@ Each query is five reviews of one unknown product; the task is to return the 10 
 products out of a catalog of 50,000 (metric: Recall@10).
 
 - Student ID `2022130213`, Kaggle team `korea-dt-08`
-- Best public Recall@10: **0.86554** (file 78, B20 + D20 + E + F with a 75% date and helpful-vote blend;
-  built by `analysis/full20_vote_sweep.py`).
+- Best public Recall@10: **0.86735** (file 81, B20 + D20 + E20 + F with a 75% date and helpful-vote blend;
+  built by `full20/make_full20_submission.py --compare-e20`).
 - [Full-data scoring instructions](full20/README.md) and [training log](FULL20_LOG.md)
 - Full experiment log: [`RESULTS.md`](RESULTS.md); method history and failure analysis: [`REPORT_NOTES.md`](REPORT_NOTES.md)
 
@@ -83,8 +83,9 @@ Kaggle scores listed in `RESULTS.md`.
 | + capacity penalty on train products (file 69) | – | 0.84640 |
 | Refit B and D on 20,000 products with the same scoring rule (file 76) | – | 0.84590 |
 | + 50% date and helpful-vote blend (file 77) | – | 0.86514 |
-| **+ 75% date and helpful-vote blend (file 78, final)** | – | **0.86554** |
+| + 75% date and helpful-vote blend (file 78) | – | 0.86554 |
 | 100% date and helpful-vote blend (file 79) | – | 0.86383 |
+| **+ E refit on 20,000 products (E20), 75% blend (file 81, final)** | – | **0.86735** |
 
 val numbers are without review memory (validation products have none).
 
@@ -134,12 +135,15 @@ the embeddings for file 69 are available in release v1.0:
   reproduces file 69 byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
 - `bi7_B/`, `bi7_C/`, `bi9_D/`, `bi10_E/`, `bi11_F/` — trained models (optional). Unpack into
   `checkpoints/` to skip training and re-export the embeddings (stage 7).
-- Final file 78 (0.86554): GitHub release **v1.1**,
-  https://github.com/ERUTCEL/20262R0136DATA30400/releases/tag/v1.1 — `full20_B20.zip` (70 MB) and
-  `full20_D20.zip` (139 MB), the embeddings of B and D refit on all 20,000 products, with
-  `SHA256SUMS_full20.txt`. Put both ZIPs in `full20/verified_exports/`, unzip v1.0 as above (for E and F),
-  then `python analysis/full20_vote_sweep.py OUT 0.75` writes `OUT/full20_votes075.csv` = file 78
-  (md5 `710c34ad2f88243bd15c335e030a4630`); `0.5` gives file 77 (md5 `49fd481d2bc3af8521dd3e9598f0c21a`).
+- Full-data files 77, 78 and final 81: GitHub release **v1.1**,
+  https://github.com/ERUTCEL/20262R0136DATA30400/releases/tag/v1.1 — `full20_B20.zip` (70 MB),
+  `full20_D20.zip` (139 MB) and `full20_E20.zip` (185 MB), the embeddings of B, D and E refit on all
+  20,000 products, with `SHA256SUMS_full20.txt`. Unzip v1.0 as above (for the original E and F).
+  - Files 77/78: put only the B20 and D20 ZIPs in `full20/verified_exports/`, then
+    `python analysis/full20_vote_sweep.py OUT 0.5 0.75` writes file 77 (md5 `49fd481d...`) and 78 (md5 `710c34ad...`).
+  - Final file 81 (0.86735): `python full20/make_full20_submission.py --compare-e20 --add /path/to/full20_E20.zip`
+    writes `full20/submissions/preview_B20_D20_E20_legacyF_votes75/2022130213_final.csv`
+    (SHA-256 `8d1f5b33b6c51dbd228e2af6382c95f0b7326016413544e29aec025a7551756e`).
 
 ## Pretrained models
 
