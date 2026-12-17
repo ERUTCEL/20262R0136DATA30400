@@ -274,7 +274,7 @@ in the memory}: +3.3pp from date proximity alone and +4.2pp with the overlap ter
 (Section~\ref{sec:loss}). With dates, the best memory threshold dropped from $\tau=0.48$ to $0.22$: the date terms
 now reject wrong training products, so the text threshold can admit more of the right ones. (5) \emph{Learned
 date and vote evidence}: +1.9pp (0.8459 to 0.8651 at $\gamma=0.5$, 0.8655 at $0.75$). On the 3-vs-2 proxy built from
-the 2{,}000 val products it raised Recall@10 from 0.660 to 0.720 ($\gamma=0.5$) and 0.741 ($\gamma=1$), all of it on
+the 2{,}000 val products, with the original 18k-trained encoders, it raised Recall@10 from 0.660 to 0.720 ($\gamma=0.5$) and 0.741 ($\gamma=1$), all of it on
 products with comparison reviews (0.639 to 0.841); products without them lost 4.1pp at $\gamma=1$ but only 0.5pp at
 $\gamma=0.5$. The leaderboard showed the same trade-off: $\gamma=1$ was 0.17pp below $\gamma=0.75$. Refitting B and D on
 all 20{,}000 products alone did not change the score ($-$0.05pp); its effect cannot be measured offline because no
