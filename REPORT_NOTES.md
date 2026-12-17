@@ -262,3 +262,7 @@ In full20/competition81.json the sensitivity keys encode vote blend and memory-s
 ### Removing the original F (public results, 2026-12-18)
 
 File 81 to 82 held the 75% blend fixed and reallocated F's 0.2 to E20. Recall@10 fell by 0.403 percentage points (0.86735 to 0.86332). File 82 to 83 kept those three encoders and reduced the blend to 50%, losing another 0.080 points (0.86252). Only the first comparison isolates the F-to-E20 reallocation. Neither comparison evaluates F20 or the gap variants.
+
+### Public comparison of query-specific allocation (files 84–86)
+
+File 85 preserved the average number of training products per query (3.9801). Its top-ten sets differed from file 81 for 10,155 queries, and public Recall@10 rose from 0.86735 to 0.87108 (+0.373 percentage points). File 84 averaged 4.4422 training products and scored 0.86514. File 86 averaged 4.9675 and scored 0.86061 despite leading on the local proxy. The comparison of 85 and 86 isolates the common offset (+1.047 percentage points). The selected CSV matches file 85 byte for byte.
