@@ -360,3 +360,19 @@ similarity of file 69 (`RMIX`, `analysis/make_sub_claim.py`): 73 (50%, tau 0.34)
 File 69 = `submissions/2022130213_final.csv`, **Kaggle public 0.84640**, md5
 `aaff267970347952591f42833d5e1fd7`. Reproduced byte for byte by `./run_pipeline.sh` from a fresh clone with
 the course data and `release_embeddings.zip` (the four models' exported embeddings).
+
+## Full-data retraining (v16, 2026-12-17) -- new best 0.86514
+
+B and D retrained on all 20,000 train products (train + val merged, no held-out set), 8 epochs each on the
+SageMaker L4 (B20 MiniLM: loss 3.147 -> 2.280; D20 MPNet: 2.652 -> 1.582). Ranked with old E and F embeddings
+(family weights MiniLM 0.3 / MPNet 0.3 / RoBERTa 0.4). Details in `FULL20_LOG.md`; scripts
+(`make_full20_submission.py`, `vote_check.py`) are still in the Codex work folder, not yet in this repo.
+
+| File | Recipe | Kaggle public |
+|---|---|---:|
+| `76_full20_B20D20.csv` (md5 c8aae499) | file 69 post-processing on B20+D20+E+F | 0.84590 |
+| **`77_full20_B20D20_votes50.csv`** (md5 49fd481d) | same, plus 50% date/helpful-vote classifier bonus | **0.86514** (new best) |
+
+Retraining alone is flat (-0.05pp vs file 69); the date/vote bonus gives +1.87pp. File 77 is now
+`submissions/2022130213_final.csv`. `run_pipeline.sh` still reproduces file 69 until the full20 code is
+added to the repo.
