@@ -374,3 +374,14 @@ SageMaker L4 (B20 MiniLM: loss 3.147 -> 2.280; D20 MPNet: 2.652 -> 1.582). Ranke
 
 File 76 scored 0.050 percentage points below file 69. With the same encoders, the 50% date/vote blend improved Recall@10 by 1.924 percentage points over file 76 and 1.874 points over file 69. File 77 is now
 `submissions/2022130213_final.csv`. `run_pipeline.sh` reproduces file 69. Use `full20/make_full20_submission.py --with-votes` for files 76 and 77.
+
+Vote-bonus weight sweep on the same full20 candidates (`analysis/full20_vote_sweep.py`; it reuses the
+scorer in the Codex work folder, and the 50% output matches file 77 byte for byte):
+
+| File | Date/vote bonus weight | Kaggle public |
+|---|---:|---:|
+| 77 | 0.50 | 0.86514 |
+| **78_full20_votes75** (md5 710c34ad) | **0.75** | **0.86554** (new best, = `submissions/2022130213_final.csv`) |
+| 79_full20_votes100 (md5 d5abf87b) | 1.00 | 0.86383 |
+
+The weight is flat between 0.5 and 0.75 and drops at 1.0.
