@@ -180,6 +180,7 @@ All were checked against their model cards: no training set contains Amazon prod
 | [`sentence-transformers/all-roberta-large-v1`](https://huggingface.co/sentence-transformers/all-roberta-large-v1) | arms E / F | same collection |
 | [`cross-encoder/ms-marco-MiniLM-L-6-v2`](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) | learning-to-rank baseline only | MS MARCO |
 | [`cross-encoder/ms-marco-electra-base`](https://huggingface.co/cross-encoder/ms-marco-electra-base) | reranker experiment (`src/rerank_ce.py`), not in the final model | MS MARCO |
+| [`cross-encoder/ms-marco-MiniLM-L-12-v2`](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-12-v2) | reranker comparison (`sagemaker/improve_v6.ipynb`), not in the final model | MS MARCO |
 
 No external data is used. No external LLM API is called anywhere in the code, so there are no
 prompt logs. Test reviews are used only as an unlabelled query bank (inverted softmax), which the
