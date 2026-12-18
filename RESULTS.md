@@ -461,3 +461,10 @@ products in the top 10 is lowered from 3.98. Candidates built by Codex (`preview
 3.98 -> 3.50 gives +0.46pp, 3.50 -> 3.20 another +0.17pp. `preview_85_slots380` (3.80) was not submitted
 because 3.50 already beat file 85. File 88 is now the local `submissions/2022130213_final.csv`; the report text and PDF
 are not updated yet.
+
+| File | Memory slots (mean of 10) | SHA-256 | Submitted (KST) | Kaggle public |
+|---|---:|---|---|---:|
+| 89_full20_85_slots260 | 2.60 | `4929d54b014129bb65e036660bf4522d513000d05c429cd5540eead638f4734a` | 12-18 09:05 | 0.87712 |
+
+2.60 slots is 0.03pp below 3.20 (file 88): the curve has flattened between 2.6 and 3.2. File 88 (0.87742) stays the
+local final file.
