@@ -3,7 +3,7 @@
 No MiniLM / MPNet scores enter anywhere. Writes candidates with 50% / 75% date-vote evidence and
 an untrained offset that sets the mean number of memory slots (no re-scorer coefficients).
 """
-import csv, sys, zipfile, shutil, os
+import csv, sys, zipfile, os
 from pathlib import Path
 import numpy as np
 import make_full20_submission as m
@@ -19,8 +19,8 @@ EXPECTED = {
     "91_roberta_E20F_v75": "9be67632ea4953046eb52d88a7d14c51c9455d514dd8296dedf7e6d08fc2fc3a",
     "92_roberta_E20EF_v75_s320": "c18245b23eeb60c2fd9aaf77b4de5bf1a5136bd24d4b3182c981467ba973b68b",
 }
-FINAL = "90_roberta_E20F_v75_s320"
-LABELS = {"R1_v75_s320": FINAL, "R1_v75": "91_roberta_E20F_v75",
+REFERENCE = "90_roberta_E20F_v75_s320"
+LABELS = {"R1_v75_s320": REFERENCE, "R1_v75": "91_roberta_E20F_v75",
           "R2_v75_s320": "92_roberta_E20EF_v75_s320"}
 SETS = {"R1": {"E20": .5, "emb11_F": .5}, "R2": {"E20": .4, "emb10_E": .2, "emb11_F": .4}}
 names = sys.argv[1:] or ["R1"]
@@ -57,20 +57,6 @@ def write(name, top):
     print(name, digest, flush=True)
     if name in EXPECTED and digest != EXPECTED[name]:
         raise ValueError(f"SHA-256 mismatch for {name}. Check BLAS and package versions.")
-    if name == FINAL:
-        target = OUT / m.OFFICIAL
-        if target.exists() and m.sha(target) != digest:
-            backup = OUT / ("archived_" + m.sha(target) + ".csv")
-            if not backup.exists():
-                shutil.copyfile(target, backup)
-            if m.sha(backup) != m.sha(target):
-                raise RuntimeError("Previous submission was not backed up")
-        temp = target.with_suffix(".tmp")
-        shutil.copyfile(p, temp)
-        if m.sha(temp) != EXPECTED[FINAL]:
-            raise ValueError("Final copy failed verification")
-        os.replace(temp, target)
-        print("Verified", target, digest, flush=True)
 
 
 for key in names:
