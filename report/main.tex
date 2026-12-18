@@ -92,11 +92,11 @@ adjust scores for labelled products. A capacity penalty and a per-query allocati
 
 Figure~\ref{fig:framework} shows the pipeline. Each component is described below with the reason it was added.
 
-\textbf{Bi-encoders rather than a cross-encoder.} A bi-encoder embeds the query and each product independently, so
-all 50{,}000 products can be scored exactly, and the error is never limited by a first-stage candidate list. Our early
-systems used a reranking cross-encoder on top of candidates. Every one of them was bounded by the candidate generator:
-BM25 top-50 contained the gold product only 37.8\% of the time. Fine-tuning the bi-encoder itself moved the score far
-more than any reranker (Table~\ref{tab:results}).
+\textbf{Scoring the full catalog.} A bi-encoder embeds queries and products independently, so we can score
+all 50{,}000 products before selecting candidates. A cross-encoder must process each pair together.
+For example, a reranker working on the BM25 top 50 could reach at most 37.8\% recall on validation.
+Our final allocation step also has a limit. It selects from the 50 training products and 60 other products
+retained after initial scoring.
 
 \textbf{Inverted softmax over the test bank.} We assume that different test instances describe different products (as
 in training, where all 20{,}000 products are distinct); the data description does not state it. In high-dimensional embedding spaces a few ``hub'' products are the nearest
@@ -113,23 +113,23 @@ that only clearly similar review sets raise the score. Many test products also h
 training products from the candidates cut a fine-tuned bi-encoder from 0.578 to 0.318 on Kaggle (Section~\ref{sec:val}).
 This makes the memory a large post-hoc gain (+4.5pp for MiniLM, Table~\ref{tab:results}).
 
-\textbf{Review dates in the memory.} The memory asks whether two sets of reviews are about the same product. Text
-alone answers this poorly (Section~\ref{sec:loss}). Reviews of one product, however, are written in the same period:
-for confidently matched test/training pairs the two date ranges overlap in 96\% of the cases and the closest two
-reviews are a median 12 days apart, against 40\% and 250 days for random pairs. The split between training and test
-reviews is not chronological (only 3\% of confident pairs have all test reviews after the training ones). For the
-training products we therefore add two terms. The first is
-$w_t\cdot\mathrm{near}(q,i)$ with $\mathrm{near}=-\log(1+\min_{a,b}|t_a-t_b|)$, the gap in days between the closest pair
-of a query review and a training review. The second is $w_o\cdot\mathrm{overlap}(q,i)$, the length of the intersection
-of the two date ranges divided by the shorter range, clipped to $[-1,1]$. Dates also penalise training products from
-the wrong period, so they reduce the memory's damage to queries about new products as well.
+\textbf{Review dates in the memory.} For each test query we ranked training products by review similarity.
+We examined the 500 predicted matches with the largest gap between first and second place. Their date ranges
+overlapped in 96\% of cases, compared with 40\% for 2{,}000 random pairs. The median distance between the
+closest reviews was 12 days and 250 days, respectively. These are comparisons of predicted pairs. The test
+labels are unknown.
+
+Let $d$ be the smallest absolute gap in days between a query date and a training date. We set
+$\mathrm{near}=-\log(1+d)$. For date ranges $[a,b]$ and $[c,d']$, the signed overlap is
+$\min(b,d')-\max(a,c)$. We divide it by $\max(1,\min(b-a,d'-c))$ in days and clip the ratio to $[-1,1]$.
+This gives a negative value for disjoint ranges and handles pairs with a zero span.
 
 \textbf{Learned date and vote evidence.} The two date terms are hand-set and use only two statistics. We also trained a
-small gradient-boosted classifier (scikit-learn \texttt{HistGradientBoosting}, 110 trees of at most 15 leaves) to decide
-whether two review sets belong to the same product. Its input is only metadata, never text: 13 statistics of the two
-sets of dates (closest gap, overlap, differences of mean, median, start and end, spans) and summaries of
-$\log(1+\text{helpful votes})$ (differences of mean, min, max and spread, closest pair). Positives are the 3/2 halves of
-the 18{,}000 training-split products, and negatives pair them with four other products of the same leaf category. For
+gradient-boosted classifier (\texttt{HistGradientBoostingClassifier}, 110 trees with at most 15 leaves each)
+to identify pairs from the same product. It uses 13 date features and 15 features based on
+$\log(1+\text{helpful votes})$. We split the five reviews of each of the 18{,}000 training products into
+groups of three and two for a positive pair. For each group of three we also sampled four negative pairs
+from other products in the same leaf category. For
 a candidate training product its log-odds $\ell$ (shifted by $\log 4$, clipped to $\pm7$) give
 $e_{\text{new}} = 0.05\,\ell - 0.225$, which replaces the hand-set terms
 $e_{\text{old}} = -0.11 + w_t\,\mathrm{near} + w_o\,\mathrm{overlap}$ in the proportion $\gamma$:
@@ -146,13 +146,14 @@ file 2{,}407 training products are still ranked first for more than one query.
 
 \textbf{Per-query slot allocation.} The top 10 mixes training products (scored with the memory) and new products
 (scored from metadata only), and the two scores are not on one scale. How many slots each side deserves differs per
-query: when the best training product is far ahead of the others, the query is probably about it. A listwise linear
-re-scorer (softmax over each query's 50 training and 60 other candidates, L2 penalty) is fitted on the 3-vs-2 proxy.
-Its features are within-query contrasts only: the score, a training-product indicator and their product, and the
-spreads of the top training and top other scores (1st vs.\ 5th and 10th, and the two 10th scores). The order within each
-group is kept. The test share of seen products is unknown. We use a common offset to set the
-average number of training products in the top 10 (it still varies per query). The unadjusted ranking has 3.98; the
-final system uses 3.20.
+query. We fit a linear model with an L2 penalty and a softmax over the 110 candidates. The inputs compare
+scores within a query. They include the score relative to the tenth product outside the training set,
+a training indicator, their interaction and five gaps between ranked scores. The fitted model preserves the ordering within each group.
+
+For the final fit we used the 1{,}876 of 2{,}000 proxy queries whose target survived candidate selection.
+The other 124 counted as misses in the five-fold evaluation, which scored all 2{,}000 queries using
+out-of-fold predictions. A common offset on the training scores changes their mean count in the top ten
+from 3.98 to 3.20. Individual queries can have different counts.
 
 \textbf{Ensemble of different backbones.} We combine MiniLM-L6 (22M parameters), MPNet (110M)
 and two RoBERTa-large checkpoints (355M each). F continues training from E for four more epochs. Errors of different architectures are only partly
@@ -162,7 +163,7 @@ correlated, so a weighted sum of their corrected scores helps. Weights were chos
 We used three Sentence Transformers checkpoints, \texttt{all-MiniLM-L6-v2}, \texttt{all-mpnet-base-v2}
 and \texttt{all-roberta-large-v1}. Their model cards list sources such as S2ORC, WikiAnswers and MS MARCO.
 The documented fine-tuning datasets for the encoders and rerankers do not list Amazon product data.
-Our experiments used only the course data. We used LLM assistants for coding and writing.
+Our experiments used only the course data. We used Codex and Claude for coding and report preparation.
 The prediction pipeline makes no external LLM API calls.
 
 %--------------------------------------------------------------------------------------------------
@@ -185,11 +186,12 @@ loss is the learning-to-rank objective applied to the retriever: it ranks the go
 \item \emph{Category-aware batches.} Training instances of the same leaf category (500 categories) are grouped eight
 at a time into the same batch, so in-batch negatives are similar products. Recall@10 is decided by exactly these
 confusions (e.g.\ two shower curtains), not by a shower curtain against a spatula.
-\item \emph{Hard negatives re-mined during training.} Before chosen epochs the \emph{current} model retrieves the top
-30 products of each training query, and one non-gold product is added as a negative. The negatives therefore follow
-what the model still confuses.
-\item \emph{Review augmentation.} Each epoch shuffles the order of the five reviews and sometimes uses a random 50-word
-window instead of the first 50 words, so long training runs do not see the same text again.
+\item \emph{Hard negatives.} Before selected epochs, the current encoder retrieves 31 products per query.
+We remove the target if present, keep the 30 highest-ranked incorrect products and randomly sample one
+as a negative each time the query is used.
+\item \emph{Review augmentation.} We shuffle the five reviews each epoch. For a review longer than 50 words,
+we sample a random 50-word window with probability 0.30 and otherwise keep the first 50 words. This reduces
+repetition across epochs.
 \item \emph{Review-to-review loss.} The five reviews of a training product are split 3/2, and a second InfoNCE term
 pulls the two halves together (weight 1.0). This teaches the encoder the query-to-review matching that the review
 memory relies on (3-vs-2 review retrieval among 2{,}000 val products: 0.785 vs.\ 0.744 without it).
@@ -359,37 +361,38 @@ queries without review memory, before refitting B, D and E on the full data. Of 
 (gold ranked first with a margin above 0.08). 260 are near misses (gold at rank 11--30), and only 28 are far misses
 (rank above 200).
 
-\textbf{Success: a shower curtain (TR00577).} The reviews mention [omitted], [omitted], [omitted] and
-[omitted] size that was hard to find. The gold product's title is ``Gypsy 84 Cream Shower Curtain \dots\ Shabby Chic
-Ruffled Fabric'', and it is ranked first with a margin of 0.11 over another cream ruffled curtain. The tropical shower curtain of the
-assignment's Figure~1 is a training product in the data (I32758, ``Hawaiian Tropical Fabric Shower Curtain''), and its
-reviews carry the same kind of design words. \emph{Its tropical floral pattern of bright blooms and greenery brings natural colours and a
-vacation-like feeling into the bathroom, so the space feels calm and resort-like rather than purely functional; one
-review in that figure calls the bath ``very serene''.}
+\textbf{How distinctive were the matching words?} For each case we took the first 50 words of each review,
+as in the encoder input. We lowercased the text and split it into runs of English letters and digits.
+We counted distinct tokens shared by the query and the correct title, then counted how many of the
+50{,}000 catalog titles contained all of those tokens. This diagnostic uses the known validation target
+and plays no role in prediction.
 
-\textbf{Success: a spatula (TR03207).} One reviewer writes [omitted]. Together with
-[omitted] and [omitted], this rare material word identifies the Ram-Pro melamine turner even though other
-reviews are generic complaints ([omitted], [omitted]) that would fit many utensils. Specific, uncommon attributes
-(material, size, brand, design) are what the fine-tuned encoders rely on.
+\textbf{Successful matches.} The correct shower curtain (TR00577) and spatula (TR03207) both ranked first.
+For the curtain, the query matched four of the five distinct title tokens, including a number. For the
+spatula, it matched ten of thirty. In each case only one catalog title contained the entire shared set.
+The combination of terms distinguished the target even when individual terms appeared in many titles.
 
-\textbf{Failure: a saucepan (TR04729, gold at rank 11).} The top predictions are other Circulon pans (a 1.5-quart
-covered saucepan and an ``Everything Pan''). The reviews name the brand and talk about [omitted], but not the straining lid or
-3-quart size that distinguish the gold. Many failures are \emph{same-brand or same-line variants}. The text needed to
-separate them is often missing from all five reviews, which leaves a text-only model little to go on.
+\textbf{Missed matches.} The lunch bag (TR11302) ranked 18th. Its four shared tokens occurred together in
+98 titles. The coffee table (TR00413) ranked 380th. Its six shared tokens occurred together in 25 titles. In contrast, only one title contained all three matching tokens for the saucepan (TR04729), yet
+it ranked 11th. The query missed the numeric token in the target title. A unique combination found with
+the answer in hand does not guarantee that the encoder can identify which tokens to prioritise.
 
-\textbf{Failure: a lunch bag (TR11302, rank 18) and a coffee table (TR00413, rank 380).} The lunch-bag reviews are
-generic ([omitted], [omitted], [omitted]), and dozens of insulated lunch bags match equally well. The
-coffee-table reviews discuss delivery and assembly rather than features, and the model ranks end tables with shelves
-first. These are cases where reviews describe the \emph{experience} rather than the \emph{product}.
+\textbf{Design example.} In the tropical shower curtain shown in Figure~1 of the assignment, the flowers
+and foliage bring a suggestion of an outdoor garden into the bathroom. That association with greenery
+can make the room feel more restful. This illustration is separate from the validation example above.
 
 \textbf{Limitations and insights.} Of the 493 validation errors, 260 placed the correct product at ranks
 11--30. A reranker could focus on distinguishing similar products in this range. Our cross-encoders did not
 improve the strong retriever, and category supervision offered little help when competing products shared a
 category. For products without labelled reviews, the model must still connect a customer's experience with a
-catalog specification. For products with labelled reviews, dates helped more than the review encoder fine-tuned
-on 6{,}000 self-labelled pairs, which scored 0.8456.
+catalog specification.
 
-The original validation split cannot directly measure the benefit of review memory. We screened memory
+\textbf{Self-training.} We used mutual top-ranked matches to construct 6{,}000 pseudo-labelled pairs of
+test and training review sets. We trained a separate review encoder on these pairs and splits of labelled
+reviews. Combining its similarity scores with the reference memory at equal weight gave 0.8456 on the
+public leaderboard, below the reference score of 0.8464. We excluded this encoder from the final ensemble.
+
+\textbf{Model selection.} The original validation split cannot directly measure the benefit of review memory. We screened memory
 settings on the proxy, then used public scores to select the date weights, the capacity penalty and the mean
 number of slots. Repeated selection on the same public queries may make the reported score optimistic.
 The private score may differ.
@@ -412,6 +415,7 @@ and SHA-256 check even when the cache exists.
 The resulting \texttt{submissions/2022130213\_final.csv} matched the submitted predictions byte for byte.
 All 19{,}858 query IDs were in the original order, and each row contained ten distinct catalog IDs.
 This check covers scoring from the released embeddings. Mixed-precision GPU training may produce
-slightly different embeddings on another run.
+slightly different embeddings on another run. The script \texttt{analysis/case\_overlap.py} reproduces
+the title overlap counts in Section~7 from the catalog and validation split.
 
 \end{document}

@@ -38,29 +38,31 @@ products out of a catalog of 50,000 (metric: Recall@10).
    ` | `. A product is its title, store, features and description.
 2. **Fine-tuned bi-encoders** (`src/biencoder_v7.py`). Symmetric InfoNCE (scale 20) between queries and
    their products with: in-batch negatives drawn from the same category (groups of 8 instances per
-   category), one hard negative per query re-mined with the current model, review augmentation
-   (shuffled review order, occasionally a random 50-word window instead of the first 50 words), and an auxiliary review-to-review loss (3 reviews
+   category), one randomly sampled negative from the 30 highest-ranked incorrect products per query,
+   shuffled review order and, for reviews over 50 words, a 30% chance of sampling a random 50-word
+   window, and an auxiliary review-to-review loss (3 reviews
    of a product must retrieve its other 2). Large batches for MPNet use a gradient cache.
    - Arm **B**: `all-MiniLM-L6-v2`, 8 epochs, batch 64 (val Recall@10 0.6275).
    - Arm **C**: `all-mpnet-base-v2`, 2 epochs, batch 16 (val 0.685). Arm **D**: C continued for
      6 epochs at batch 64 (val 0.712).
    - Arm **E**: `all-roberta-large-v1`, 4 epochs, batch 64 (val 0.707). Arm **F**: E continued for
      4 epochs (val 0.7035).
-3. **Inverted softmax** (`beta` 20, `alpha` 0.5). The 19,858 test queries describe distinct products,
-   so a product that is close to many queries is penalised. No labels are used.
+3. **Inverted softmax** (`beta` 20, `alpha` 0.5). Assuming distinct queries tend to describe different
+   products, we penalise products close to many test queries. This step uses no test labels.
 4. **Ensemble.** Weighted sum of the four models' scores (B 0.3, D 0.3, E 0.2, F 0.2), weights from a
    grid search on val (`analysis/ens_grid.py`).
 5. **Dated train-review memory** (`analysis/make_sub_claim.py`; `lam` 0.5, `tau` 0.22). The 20,000
-   `train_gold` products have five labelled reviews each, and about 51% of the test products are such
-   products (estimated from a Kaggle probe, `RESULTS.md`). For them the score adds the ensemble
-   similarity between the query's reviews and the product's train reviews, plus two date terms:
-   `near = -log1p(min over the 5x5 review pairs |t_query - t_train| in days)` (`wt` 0.04) and the overlap of
-   the two review date ranges, `|[min_q, max_q] & [min_t, max_t]| / min(span_q, span_t)` clipped to
-   [-1, 1] (`wo` 0.05). Reviews of the same product are written in the same period (confident pairs:
-   96% overlapping date ranges, nearest pair 12 days apart, vs. 40% and 250 days for random pairs).
-6. **Capacity penalty** (`beta_c` 20, `alpha_c` 0.5). Every test query is a different product, so a train
-   product claimed strongly by one query is penalised for the others: one sparse inverted-softmax
-   step over the top-50 train products of every test query.
+   `train_gold` products have five labelled reviews each. Their share among test targets is unknown.
+   For these products the reference score includes review similarity and two date terms.
+   The first is `-0.04 * log1p(min_gap)`, with the smallest of the 25 pairwise gaps in days.
+   The second uses the signed overlap `min(end_q, end_t) - max(start_q, start_t)`.
+   Divide by `max(1, min(span_q, span_t))`, clip to [-1, 1], then multiply by 0.05.
+   Among the 500 predicted pairs with the largest similarity margins, 96% had overlapping date
+   ranges and the median closest pair was 12 days apart. For 2,000 random pairs these values
+   were 40% and 250 days. These comparisons use predictions, with no test labels.
+6. **Capacity penalty** (`beta_c` 20, `alpha_c` 0.5). We assume distinct queries tend to describe
+   different products. A sparse inverted-softmax step over the top 50 training products per query
+   discourages repeated matches. A product can still rank first for more than one query.
 
 Hyper-parameters of steps 1-4 were chosen on the 2,000-instance validation split, whose products
 never occur in the training split. Steps 5-6 concern train products, which the validation split cannot
@@ -174,7 +176,7 @@ the embeddings for file 69 are available in release v1.0:
 
 ## Pretrained models
 
-All were checked against their model cards: no training set contains Amazon product data.
+The published model cards below do not list Amazon product data among the fine-tuning datasets.
 
 | Model | Use | Training data |
 |---|---|---|
@@ -185,9 +187,23 @@ All were checked against their model cards: no training set contains Amazon prod
 | [`cross-encoder/ms-marco-electra-base`](https://huggingface.co/cross-encoder/ms-marco-electra-base) | reranker experiment (`src/rerank_ce.py`), not in the final model | MS MARCO |
 | [`cross-encoder/ms-marco-MiniLM-L-12-v2`](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-12-v2) | reranker comparison (`sagemaker/improve_v6.ipynb`), not in the final model | MS MARCO |
 
-No external data is used. No external LLM API is called anywhere in the code, so there are no
-prompt logs. Test reviews are used only as an unlabelled query bank (inverted softmax), which the
-assignment allows.
+The prediction pipeline uses the course files and pretrained checkpoints. It makes no external LLM API
+calls. We used Codex and Claude for coding and report preparation. Unlabelled test reviews contribute
+to retrieval, normalisation across queries, date and helpful-vote features, and competition between
+queries. We also tried self-training on predicted matches. File 88 excludes that experimental encoder.
+
+## Checking the report
+
+The final allocation model considers 50 products with training reviews and 60 other products per query.
+Its training labels come from the split-review proxy. The final fit used 1,876 queries with the correct
+product in the shortlist. The five-fold evaluation counted all 2,000 queries, including 124 misses
+outside the shortlist. At a target mean of 3.20 slots, 1,486 queries were correct (0.7430).
+This diagnostic uses the original 18k models. It does not estimate the private leaderboard score.
+
+For the Section 7 cases, run `python analysis/case_overlap.py` after creating the validation split.
+Run `python analysis/case_study.py` with the v1.0 embeddings to check the ranks. Both scripts report
+identifiers and statistics without printing review text. The title-overlap calculation uses validation
+labels only for analysis and is separate from prediction.
 
 ## Reproducibility
 

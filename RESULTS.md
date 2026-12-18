@@ -127,9 +127,8 @@ detect this overlap (test and val distributions are identical), so
 review-quintuple similarity is not sensitive to "same product, different
 reviews".
 
-Implication: for ~half of test queries, five *other* reviews of the correct
-product (and its item_id) are already in `train_gold.json`. Using train
-reviews as a retrieval memory is the largest unused signal.
+The experiment motivated using the five labelled reviews in `train_gold.json` as a retrieval
+memory. The share of test queries for which these reviews are available is unknown.
 
 ## Candidate recall on val, no exclusion (`analysis/cand_table.py`)
 
@@ -244,8 +243,9 @@ to 0.82-0.83 over a broad plateau (beta 2-5, alpha 0.15-0.3, both val halves agr
 | `33_sink_b3_a0.15_i2.csv` | 3 / 0.15 / 2 | 0.8240 | 0.76x |
 | `34_sinkmeta_b5_a0.3_i1.csv` | 5 / 0.3 / 1, normalise meta scores, add memory after | 0.8165 | 0.796 |
 
-Lesson: val products are all unseen while ~half of the test products are train products, so
-assignment-style post-processing tuned on val does not transfer. The best stays file 27 (0.80179).
+All validation targets are unseen in the training split. The public results suggest some test targets
+have labelled reviews. Assignment-style post-processing tuned on validation did not transfer.
+The best at this stage was file 27 (0.80179).
 
 ## BM25 fused into the file-27 ensemble (2026-12-02, CPU) -- no gain
 
@@ -281,11 +281,13 @@ B 0.3 / D 0.3 / E 0.2 / F 0.2 -> 0.7535, file 27 weights -> 0.752.
 | 39_probe_no_train_products | final scoring with every train/val product removed | 0.40658 |
 | 43..46_split_k3..k6 | k slots best train products + 10-k best non-train products | 0.79192 / 0.80068 / 0.80219 / 0.79987 |
 
-val with the 18k train products excluded: R@10 0.8235 -> share of test queries whose product is a
-train product p = 1 - 0.40658/0.8235 = 0.51. Inside the final file the unseen half scores about
-0.72 (memory pulls train products in) and the seen half about 0.88. From the split files the gold
-train product is within the top-k train products for 0.80 / 0.84 / 0.86 / 0.89 (k = 3..6) of the
-seen queries: the memory identifies the exact train product poorly.
+**Interpretation of the historical estimates.** Validation Recall@10 was 0.8235 after excluding
+the 18k training products. Assuming identical recall on unseen test products would give
+`1 - 0.40658 / 0.8235`, or about 0.51, for the share of seen products. This assumption is unverified.
+The same analysis gave approximate recalls of 0.72 and 0.88 for the unseen and seen groups, and
+estimated top-k coverage of 0.80, 0.84, 0.86 and 0.89 for k from 3 to 6 among seen queries.
+These are conditional estimates derived from aggregate public scores. The true group proportions
+and group-level recalls remain unknown. Each split submission applied one k to every query.
 
 Test-like proxy (`analysis/proxy_cands.py`): val queries with 3 reviews, half of them "seen" with the
 other 2 reviews in the memory, every memory entry 2 reviews, real test queries as the bank.
@@ -296,8 +298,9 @@ other 2 reviews in the memory, every memory entry 2 reviews, real test queries a
 - Per-review MaxSim and rating for memory matching (`analysis/mem_signals.py`): worse than pooled.
 - Global 1:1 matching + retrieval among non-train products (`analysis/proxy_match.py`): 0.57, the
   matching is not sharp enough (34% of seen queries matched correctly).
-- Train/test reviews of a product are not split by time (`analysis/time_structure.py`): confident
-  pairs interleave 96% vs random 40%, nearest review pair 12 days vs 250 days.
+- In `analysis/time_structure.py`, the 500 predicted matches with the largest margins showed 96%
+  date overlap and a median closest gap of 12 days. For 2,000 random pairs the figures were
+  40% and 250 days. This describes predicted pairs and does not establish the true split mechanism.
 
 ## Timestamp proximity in the review memory (2026-12-13) -- new best 0.83744
 
@@ -476,3 +479,11 @@ local final file.
 - `run_pipeline.sh` stage 9 rebuilds it. Verified from a fresh clone with the course data, the v1.0 embeddings and the
   v1.1 ZIPs (stages 1-7 skipped, CPU only): the script printed "SHA-256 ... matches file 88"; stage 8 wrote
   `reference_file69.csv` with md5 `aaff267970347952591f42833d5e1fd7` (file 69).
+
+
+### File 88 report checks (2026-12-18)
+
+The calibration design had 2,000 queries, 110 candidates and eight features. Recomputing the final
+coefficients on the 1,876 eligible queries reproduced the stored values exactly. The five held-out
+folds at 3.20 slots gave 304, 287, 301, 295 and 299 hits, summing to 1,486/2,000. Queries missing
+the correct candidate stayed in the denominator. The case-study counts and ranks are in REPORT_NOTES.md.
