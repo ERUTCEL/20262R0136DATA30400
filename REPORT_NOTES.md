@@ -279,3 +279,7 @@ From the repository root, reuse the cache from cache81.py and the coefficients f
 python full20/tune85.py . full20/proxy85.json
 python full20/tune85.py . full20/slots85.json --cache full20/cache81.npz --targets 3.50 3.20 3.80 2.60 2.80
 ```
+
+### Independent CPU reproduction of file 88 (2026-12-18)
+
+The scoring run rebuilt the 18k/2k split and the score cache from the course files and released embeddings. It reused the fitted coefficients in `full20/competition81.json`. With Python 3.10.5, NumPy 2.2.6, SciPy 1.15.3 and scikit-learn 1.7.2, the output matched the archived file 88 byte for byte. A separate run of stage 9 used this new cache and the archived reference file 69. The test verifies scoring from exported embeddings. It does not test GPU retraining or measure private Recall@10.

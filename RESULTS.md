@@ -431,7 +431,7 @@ The base variant (`final_B20_D20_E20`, no date/vote blend) was not submitted.
 
 ### Query-specific top-10 allocation on file 81 (files 84-86) -- new best 0.87108
 
-Codex's `full20/competition81.py` fits a small listwise linear re-scorer (softmax over each query's 60 candidates,
+Codex's `full20/competition81.py` fits a small listwise linear re-scorer (softmax over each query's 110 candidates, including 50 with training reviews and 60 without,
 L2 1.5) on the 3/2 proxy with the 18k encoders. Its features are within-query contrasts only: the file-81 score, a
 train-product indicator and their product, and the spreads of the top memory and catalog scores (1st vs 5th and 10th,
 10th memory vs 10th catalog). It decides per query how many of the 10 slots go to training (memory) products;

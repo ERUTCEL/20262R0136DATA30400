@@ -7,7 +7,7 @@ products out of a catalog of 50,000 (metric: Recall@10).
 - File 88 achieved the best public Recall@10 of **0.87742** using B20, D20, E20 and the original F.
   It keeps the 75% date and helpful-vote blend and adjusts how many training products each query receives.
   The top ten contain 3.20 training products on average across all queries.
-- **Reproduce the final submission:** put the course data in `data/` and run `./run_pipeline.sh`
+- **Reproduce the final submission:** put the course data in `data/`, prepare the release files below and run `./run_pipeline.sh`
   (see [Reproducing the final submission](#reproducing-the-final-submission)). It writes
   `submissions/2022130213_final.csv` = file 88 and checks its SHA-256
   (`48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af`).
@@ -110,7 +110,10 @@ pip install -r requirements.txt
 ```
 
 Put the course files in `data/`: `catalog.json`, `train_gold.json`, `test_queries.json`,
-`category_taxonomy.txt`. Then:
+`category_taxonomy.txt`. For CPU reproduction, extract release v1.0 at the repository root and place the three
+v1.1 ZIPs, still compressed, in `full20/verified_exports/`. See [Released files](#released-files).
+While the repository is private, download the assets with an authorized GitHub account before running the script.
+The automatic download in stage 9 uses unauthenticated curl. Run the following command in Bash.
 
 ```bash
 ./run_pipeline.sh          # writes submissions/2022130213_final.csv (file 88, 0.87742)
@@ -145,11 +148,11 @@ the embeddings for file 69 are available in release v1.0:
   (579 MB, md5 `bed2a59049866b04f894af1ecca533c2`). GitHub refuses files over 100 MB in commits, so the
   embeddings are attached to the release instead.
 - `release_embeddings.zip`: `checkpoints/emb7_B/`, `emb9_D/`, `emb10_E/`, `emb11_F/` — exported embeddings (float16). Unzip in the repository root (it creates them under
-  `checkpoints/`); `./run_pipeline.sh` then runs only stage 8 on CPU in about 5-10 minutes and
-  reproduces file 69 byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
+  `checkpoints/`); `./run_pipeline.sh` skips training and export. Stage 8 reproduces reference file 69
+  byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
 - `bi7_B/`, `bi7_C/`, `bi9_D/`, `bi10_E/`, `bi11_F/` — trained models (optional). Unpack into
   `checkpoints/` to skip training and re-export the embeddings (stage 7).
-- Full-data files 77, 78 and final 81: GitHub release **v1.1**,
+- Full-data files 77, 78, 81, 85 and final 88: GitHub release **v1.1**,
   https://github.com/ERUTCEL/20262R0136DATA30400/releases/tag/v1.1 — `full20_B20.zip` (70 MB),
   `full20_D20.zip` (139 MB) and `full20_E20.zip` (185 MB), the embeddings of B, D and E refit on all
   20,000 products, with `SHA256SUMS_full20.txt`. Unzip v1.0 as above (for the original E and F).
