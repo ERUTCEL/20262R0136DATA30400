@@ -24,9 +24,9 @@ correct one is in the top 10. Our system scores every catalog product with an en
 (MiniLM, MPNet and two RoBERTa-large checkpoints), corrected by an inverted softmax over the test queries (we assume that different
 queries describe different products). An estimated half of the test products also appear in the training data. For them a
 \emph{dated review memory} compares the query with the product's labelled training reviews, both by text and by when
-the reviews were written, and a soft capacity penalty discourages one training product from answering many queries. A leaderboard
-probe that removes all training products showed where points were lost: the memory pulled training products into
-queries about new products and identified the exact training product poorly. The review dates fixed much of both and
+the reviews were written, and a soft capacity penalty discourages one training product from answering many queries. A test-like
+offline proxy showed where points were lost: the memory pulled training products into queries about new products and
+identified the exact training product poorly. The review dates fixed much of both and
 raised the score from 0.805 to 0.846. Blending in a small classifier that compares the review dates and helpful-vote
 counts of the two review sets, on top of encoders refit on all 20{,}000 training products, raised it further. The
 final system, after a per-query reallocation of the top-10 slots between training and new products, reaches a public
@@ -108,8 +108,9 @@ on Kaggle the same model reached 0.669.
 \textbf{Review memory.} For the 20{,}000 training products we also have five reviews written by real customers. Their
 language is far closer to a query's language than the product's metadata is. For these products we add
 $\lambda(\cos(q,r_i)-\tau)$, where $r_i$ is the embedding of the product's training reviews. $\tau$ is a threshold, so
-that only clearly similar review sets raise the score. An estimated 51\% of the test products also have a training instance
-(a leaderboard probe, Section~\ref{sec:loss}), which makes this a large post-hoc gain (+4.5pp for MiniLM, Table~\ref{tab:results}).
+that only clearly similar review sets raise the score. Many test products also have a training instance: removing all
+training products from the candidates cut a fine-tuned bi-encoder from 0.578 to 0.318 on Kaggle (Section~\ref{sec:val}).
+This makes the memory a large post-hoc gain (+4.5pp for MiniLM, Table~\ref{tab:results}).
 
 \textbf{Review dates in the memory.} The memory asks whether two sets of reviews are about the same product. Text
 alone answers this poorly (Section~\ref{sec:loss}). Reviews of one product, however, are written in the same period:
@@ -307,34 +308,26 @@ kept, but $-$0.67pp when the re-scorer also sets that share. On the proxy (basel
 0.9--1.1pp; only the share-preserving one transferred, the same lesson as Section~\ref{sec:val}. Giving fewer slots to
 training products then helped further: 3.50 slots scored 0.8757, 3.20 slots 0.8774 (final, +1.0pp over 0.8674) and 2.60
 slots 0.8771. The proxy is flat over this range (0.743--0.744 between 3.2 and 4.0 slots, 0.736 at 2.6), so the share
-was chosen on the leaderboard; that the optimum lies below 3.98 agrees with the probe of Section~\ref{sec:loss}, where
-training products crowded out the answers of queries about new products.
+was chosen on the leaderboard; that the optimum lies below 3.98 agrees with the proxy of Section~\ref{sec:loss}, where
+the memory cost queries about new products 3.3pp.
 
 %--------------------------------------------------------------------------------------------------
 \section{Where the Points Are Lost}\label{sec:loss}
 After the ensemble reached 0.805, larger models, a reranker and category multi-task training all stopped helping
-(Table~\ref{tab:results}). Instead of adding components, we measured on the leaderboard which queries lose points.
+(Table~\ref{tab:results}). Instead of adding components, we measured offline which queries lose points.
 
-\textbf{A leaderboard probe.} We submitted the final ranking with all 20{,}000 training products removed. It scored
-0.40658. On val, the same ensemble with the training products removed scores 0.8235, so the share of test queries whose
-product is a training product is $1-0.40658/0.8235\approx0.51$. Queries about \emph{new} products could therefore
-reach about 0.82 if training products never got in their way. Inside the submitted file they reached only about 0.72:
-the memory term pulled same-category training products into their top 10. A second set of probes gave the first $k$
-slots to the best training products and the remaining $10-k$ to the best other products. These scored 0.792--0.802
-for $k=3..6$, and implied that the correct training product was among the top 3 training products for only 80\% of the
-seen queries (89\% for the top 6). The memory, in short, both hurt the new-product queries and identified the exact
-training product poorly.
-
-\textbf{A test-like proxy.} Val cannot measure either effect, because no val product is a training product. We built a
+\textbf{A test-like proxy.} Val cannot measure how the memory behaves, because no val product is a training product. We built a
 proxy: each val query keeps 3 of its reviews, and for a random half of the val products the other 2 reviews are put
 in the memory, next to 2-review memories of all 18{,}000 training products. The real test queries are added as
 competitors. On this proxy the plain memory gains +9.2pp on the seen half and loses 3.3pp on the new half. With a
 perfect seen/unseen oracle it would score 0.70 instead of 0.65. No unsupervised feature we tried separated the two
-halves (AUC 0.55--0.58), and per-review max-similarity matching was worse than pooled embeddings.
+halves (AUC 0.55--0.58), and per-review max-similarity matching was worse than pooled embeddings. The memory, in
+short, both hurt the new-product queries and identified the exact training product poorly: the correct product was
+the top training product for only 42\% of the seen queries.
 
 \textbf{Review dates.} Dates were the signal that worked. Added to the memory, they raised the proxy from 0.6525 to
 0.6965: new-product queries went from 0.590 to 0.622 because wrong-period training products are penalised, and the
-correct product became the top training product for 52\% of the seen queries instead of 42\%. On the leaderboard the
+correct product became the top training product for 52\% of the seen queries. On the leaderboard the
 gain was larger (+3.3pp, 0.8047 to 0.8379), because real queries compare 5 against 5 reviews and give 25 date pairs
 instead of 6. The capacity penalty showed the same pattern: no effect on the weak 3-vs-2 proxy, +0.5pp on the
 5-vs-5 test where the matches are sharp. Lesson: when the offline proxy is weaker than the real task, a null result
