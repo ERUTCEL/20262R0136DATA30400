@@ -446,3 +446,18 @@ the order inside each group is unchanged. `full20/build_gap81.py` writes the var
 Moving slots between queries while keeping the overall memory share gains +0.37pp; letting the proxy-fitted model
 also change the overall share loses 0.67pp (the 3-vs-2 proxy has a different seen/unseen balance than the test).
 File 85 is now `submissions/2022130213_final.csv`.
+
+### Fewer memory slots on file 85 (files 87, 88) -- new best 0.87742
+
+Same models, date/vote blend and per-query allocation as file 85; only the average number of training (memory)
+products in the top 10 is lowered from 3.98. Candidates built by Codex (`preview_85_slots*`).
+
+| File | Memory slots (mean of 10) | SHA-256 | Submitted (KST) | Kaggle public |
+|---|---:|---|---|---:|
+| 85_full20_81_gap_fixed | 3.98 | `81065921a5017ce27d808ee8686e42496faf5d6faaee4e14b1f6a103334a40c2` | 12-18 08:42 | 0.87108 |
+| 87_full20_85_slots350 | 3.50 | `1d17d10621b58319e4e990383486283e4de2632ffea9346c6ee3b852498f8574` | 12-18 09:03 | 0.87571 |
+| **88_full20_85_slots320** | **3.20** | `48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af` | 12-18 09:04 | **0.87742** |
+
+3.98 -> 3.50 gives +0.46pp, 3.50 -> 3.20 another +0.17pp. `preview_85_slots380` (3.80) was not submitted
+because 3.50 already beat file 85. File 88 is now the local `submissions/2022130213_final.csv`; the report text and PDF
+are not updated yet.
