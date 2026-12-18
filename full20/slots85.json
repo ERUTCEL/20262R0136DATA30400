@@ -1,0 +1,128 @@
+{
+  "reference": "81065921a5017ce27d808ee8686e42496faf5d6faaee4e14b1f6a103334a40c2",
+  "mean": 3.980058414744687,
+  "grid": {
+    "2.60": {
+      "mean": 2.600010071507705,
+      "changed": 15449,
+      "swapped": 27405,
+      "zero": 1394,
+      "ten": 0,
+      "folder": "preview_85_slots260",
+      "sha256": "4929d54b014129bb65e036660bf4522d513000d05c429cd5540eead638f4734a"
+    },
+    "2.80": {
+      "mean": 2.800030214523114,
+      "changed": 14470,
+      "swapped": 23433,
+      "zero": 1149,
+      "ten": 0,
+      "folder": "preview_85_slots280",
+      "sha256": "06414c588ba6dc378d179f321a9ee2f0a01d42cc522a3944a6feb9c6044a4374"
+    },
+    "3.00": {
+      "mean": 3.0,
+      "changed": 13261,
+      "swapped": 19462,
+      "zero": 948,
+      "ten": 6
+    },
+    "3.20": {
+      "mean": 3.2000201430154096,
+      "changed": 11661,
+      "swapped": 15490,
+      "zero": 775,
+      "ten": 10,
+      "folder": "preview_85_slots320",
+      "sha256": "48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af"
+    },
+    "3.40": {
+      "mean": 3.399989928492295,
+      "changed": 9491,
+      "swapped": 11519,
+      "zero": 637,
+      "ten": 19
+    },
+    "3.50": {
+      "mean": 3.5,
+      "changed": 8241,
+      "swapped": 9533,
+      "zero": 579,
+      "ten": 26,
+      "folder": "preview_85_slots350",
+      "sha256": "1d17d10621b58319e4e990383486283e4de2632ffea9346c6ee3b852498f8574"
+    },
+    "3.60": {
+      "mean": 3.600010071507705,
+      "changed": 6819,
+      "swapped": 7547,
+      "zero": 535,
+      "ten": 30
+    },
+    "3.70": {
+      "mean": 3.7000201430154096,
+      "changed": 5226,
+      "swapped": 5561,
+      "zero": 482,
+      "ten": 44
+    },
+    "3.80": {
+      "mean": 3.800030214523114,
+      "changed": 3481,
+      "swapped": 3575,
+      "zero": 436,
+      "ten": 55,
+      "folder": "preview_85_slots380",
+      "sha256": "96d6175161b9f26cae4ff01bb00da5d091bb4556dbe8404b3f172342a49f564d"
+    },
+    "3.90": {
+      "mean": 3.899989928492295,
+      "changed": 1581,
+      "swapped": 1590,
+      "zero": 407,
+      "ten": 69
+    },
+    "4.00": {
+      "mean": 4.0,
+      "changed": 396,
+      "swapped": 396,
+      "zero": 357,
+      "ten": 76
+    },
+    "4.10": {
+      "mean": 4.100010071507705,
+      "changed": 2357,
+      "swapped": 2382,
+      "zero": 318,
+      "ten": 91
+    },
+    "4.20": {
+      "mean": 4.20002014301541,
+      "changed": 4203,
+      "swapped": 4368,
+      "zero": 290,
+      "ten": 110
+    },
+    "4.40": {
+      "mean": 4.399989928492295,
+      "changed": 7456,
+      "swapped": 8339,
+      "zero": 229,
+      "ten": 159
+    },
+    "4.60": {
+      "mean": 4.600010071507705,
+      "changed": 10083,
+      "swapped": 12311,
+      "zero": 182,
+      "ten": 217
+    },
+    "4.80": {
+      "mean": 4.79997985698459,
+      "changed": 12183,
+      "swapped": 16282,
+      "zero": 140,
+      "ten": 285
+    }
+  }
+}

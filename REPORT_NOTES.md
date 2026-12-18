@@ -266,3 +266,16 @@ File 81 to 82 held the 75% blend fixed and reallocated F's 0.2 to E20. Recall@10
 ### Public comparison of query-specific allocation (files 84–86)
 
 File 85 preserved the average number of training products per query (3.9801). Its top-ten sets differed from file 81 for 10,155 queries, and public Recall@10 rose from 0.86735 to 0.87108 (+0.373 percentage points). File 84 averaged 4.4422 training products and scored 0.86514. File 86 averaged 4.9675 and scored 0.86061 despite leading on the local proxy. The comparison of 85 and 86 isolates the common offset (+1.047 percentage points). The selected CSV matches file 85 byte for byte.
+
+### Mean number of training products in the top ten (2026-12-18)
+
+With the four encoders and the 75% date and vote blend held fixed, only the common offset on training products changed. Mean counts of 3.98, 3.50, 3.20 and 2.60 scored 0.87108, 0.87571, 0.87742 and 0.87712 on the public leaderboard. File 88 gained 0.634 percentage points over file 85 and led file 89 by 0.030 points. It changed the top-ten sets for 11,661 of 19,858 queries relative to file 85. The selected CSV matches the archived file 88.
+
+The 3-vs-2 proxy at a target of 3.98 gave 1,486 hits out of 2,000. The earlier 0.7390 result used the proxy’s own reference mean of 3.1125. Test file 85 used 3.9801. Comparisons on the public leaderboard guided selection and do not establish private performance.
+
+From the repository root, reuse the cache from cache81.py and the coefficients from competition81.json. The first command runs five-fold validation on the original split. The second builds the test candidates. The tuning script verifies that files 81, 85 and 86 reproduce exactly before writing test variants.
+
+```bash
+python full20/tune85.py . full20/proxy85.json
+python full20/tune85.py . full20/slots85.json --cache full20/cache81.npz --targets 3.50 3.20 3.80 2.60 2.80
+```

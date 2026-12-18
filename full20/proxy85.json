@@ -1,0 +1,321 @@
+{
+  "3.98": {
+    "mean": 3.98,
+    "changed": 0,
+    "swapped": 0,
+    "correct": 1486,
+    "with_reviews": 845,
+    "without_reviews": 641,
+    "folds": [
+      304,
+      289,
+      302,
+      294,
+      297
+    ]
+  },
+  "2.60": {
+    "mean": 2.6,
+    "changed": 1611,
+    "swapped": 2760,
+    "zero": 117,
+    "ten": 0,
+    "correct": 1471,
+    "with_reviews": 799,
+    "without_reviews": 672,
+    "rescued": 31,
+    "lost": 46,
+    "folds": [
+      296,
+      287,
+      297,
+      294,
+      297
+    ]
+  },
+  "2.80": {
+    "mean": 2.8,
+    "changed": 1504,
+    "swapped": 2360,
+    "zero": 98,
+    "ten": 0,
+    "correct": 1475,
+    "with_reviews": 806,
+    "without_reviews": 669,
+    "rescued": 28,
+    "lost": 39,
+    "folds": [
+      299,
+      286,
+      296,
+      295,
+      299
+    ]
+  },
+  "3.00": {
+    "mean": 3.0,
+    "changed": 1368,
+    "swapped": 1960,
+    "zero": 85,
+    "ten": 0,
+    "correct": 1478,
+    "with_reviews": 813,
+    "without_reviews": 665,
+    "rescued": 24,
+    "lost": 32,
+    "folds": [
+      299,
+      286,
+      300,
+      294,
+      299
+    ]
+  },
+  "3.20": {
+    "mean": 3.2,
+    "changed": 1206,
+    "swapped": 1560,
+    "zero": 69,
+    "ten": 0,
+    "correct": 1486,
+    "with_reviews": 825,
+    "without_reviews": 661,
+    "rescued": 20,
+    "lost": 20,
+    "folds": [
+      304,
+      287,
+      301,
+      295,
+      299
+    ]
+  },
+  "3.40": {
+    "mean": 3.4,
+    "changed": 980,
+    "swapped": 1160,
+    "zero": 53,
+    "ten": 1,
+    "correct": 1485,
+    "with_reviews": 832,
+    "without_reviews": 653,
+    "rescued": 12,
+    "lost": 13,
+    "folds": [
+      304,
+      288,
+      300,
+      294,
+      299
+    ]
+  },
+  "3.50": {
+    "mean": 3.5,
+    "changed": 857,
+    "swapped": 960,
+    "zero": 49,
+    "ten": 1,
+    "correct": 1488,
+    "with_reviews": 835,
+    "without_reviews": 653,
+    "rescued": 12,
+    "lost": 10,
+    "folds": [
+      304,
+      289,
+      301,
+      294,
+      300
+    ]
+  },
+  "3.60": {
+    "mean": 3.6,
+    "changed": 706,
+    "swapped": 760,
+    "zero": 45,
+    "ten": 1,
+    "correct": 1488,
+    "with_reviews": 840,
+    "without_reviews": 648,
+    "rescued": 7,
+    "lost": 5,
+    "folds": [
+      305,
+      289,
+      302,
+      293,
+      299
+    ]
+  },
+  "3.70": {
+    "mean": 3.7,
+    "changed": 531,
+    "swapped": 560,
+    "zero": 43,
+    "ten": 2,
+    "correct": 1488,
+    "with_reviews": 842,
+    "without_reviews": 646,
+    "rescued": 5,
+    "lost": 3,
+    "folds": [
+      304,
+      290,
+      302,
+      293,
+      299
+    ]
+  },
+  "3.80": {
+    "mean": 3.8,
+    "changed": 354,
+    "swapped": 360,
+    "zero": 36,
+    "ten": 2,
+    "correct": 1487,
+    "with_reviews": 843,
+    "without_reviews": 644,
+    "rescued": 3,
+    "lost": 2,
+    "folds": [
+      304,
+      289,
+      302,
+      293,
+      299
+    ]
+  },
+  "3.90": {
+    "mean": 3.9,
+    "changed": 160,
+    "swapped": 160,
+    "zero": 33,
+    "ten": 2,
+    "correct": 1487,
+    "with_reviews": 844,
+    "without_reviews": 643,
+    "rescued": 2,
+    "lost": 1,
+    "folds": [
+      304,
+      288,
+      302,
+      294,
+      299
+    ]
+  },
+  "4.00": {
+    "mean": 4.0,
+    "changed": 40,
+    "swapped": 40,
+    "zero": 30,
+    "ten": 3,
+    "correct": 1486,
+    "with_reviews": 846,
+    "without_reviews": 640,
+    "rescued": 1,
+    "lost": 1,
+    "folds": [
+      303,
+      289,
+      303,
+      294,
+      297
+    ]
+  },
+  "4.10": {
+    "mean": 4.1,
+    "changed": 239,
+    "swapped": 240,
+    "zero": 26,
+    "ten": 3,
+    "correct": 1487,
+    "with_reviews": 848,
+    "without_reviews": 639,
+    "rescued": 3,
+    "lost": 2,
+    "folds": [
+      303,
+      289,
+      304,
+      295,
+      296
+    ]
+  },
+  "4.20": {
+    "mean": 4.2,
+    "changed": 426,
+    "swapped": 440,
+    "zero": 24,
+    "ten": 3,
+    "correct": 1490,
+    "with_reviews": 853,
+    "without_reviews": 637,
+    "rescued": 8,
+    "lost": 4,
+    "folds": [
+      303,
+      290,
+      304,
+      296,
+      297
+    ]
+  },
+  "4.40": {
+    "mean": 4.4,
+    "changed": 750,
+    "swapped": 840,
+    "zero": 17,
+    "ten": 3,
+    "correct": 1491,
+    "with_reviews": 857,
+    "without_reviews": 634,
+    "rescued": 12,
+    "lost": 7,
+    "folds": [
+      302,
+      290,
+      304,
+      296,
+      299
+    ]
+  },
+  "4.60": {
+    "mean": 4.6,
+    "changed": 1024,
+    "swapped": 1240,
+    "zero": 12,
+    "ten": 5,
+    "correct": 1493,
+    "with_reviews": 861,
+    "without_reviews": 632,
+    "rescued": 16,
+    "lost": 9,
+    "folds": [
+      301,
+      292,
+      305,
+      296,
+      299
+    ]
+  },
+  "4.80": {
+    "mean": 4.8,
+    "changed": 1263,
+    "swapped": 1640,
+    "zero": 9,
+    "ten": 7,
+    "correct": 1494,
+    "with_reviews": 866,
+    "without_reviews": 628,
+    "rescued": 21,
+    "lost": 13,
+    "folds": [
+      301,
+      294,
+      304,
+      296,
+      299
+    ]
+  }
+}

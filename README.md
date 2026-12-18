@@ -4,8 +4,9 @@ Each query is five reviews of one unknown product; the task is to return the 10 
 products out of a catalog of 50,000 (metric: Recall@10).
 
 - Student ID `2022130213`, Kaggle team `korea-dt-08`
-- Best public Recall@10: **0.87108** (file 85: file 81 = B20 + D20 + E20 + F with a 75% date and helpful-vote blend,
-  plus a query-specific top-10 allocation between training and new products; `full20/build_gap81.py`).
+- File 88 achieved the best public Recall@10 of **0.87742** using B20, D20, E20 and the original F.
+  It keeps the 75% date and helpful-vote blend and adjusts how many training products each query receives.
+  The top ten contain 3.20 training products on average across all queries.
 - [Full-data scoring instructions](full20/README.md) and [training log](FULL20_LOG.md)
 - Full experiment log: [`RESULTS.md`](RESULTS.md); method history and failure analysis: [`REPORT_NOTES.md`](REPORT_NOTES.md)
 
@@ -86,7 +87,10 @@ Kaggle scores listed in `RESULTS.md`.
 | + 75% date and helpful-vote blend (file 78) | – | 0.86554 |
 | 100% date and helpful-vote blend (file 79) | – | 0.86383 |
 | + E refit on 20,000 products (E20), 75% blend (file 81) | – | 0.86735 |
-| **+ query-specific top-10 allocation, memory share fixed (file 85, final)** | – | **0.87108** |
+| Query-specific allocation, mean of 3.98 training products (file 85) | – | 0.87108 |
+| Mean of 3.50 training products (file 87) | – | 0.87571 |
+| **Mean of 3.20 training products (file 88, selected)** | – | **0.87742** |
+| Mean of 2.60 training products (file 89) | – | 0.87712 |
 
 val numbers are without review memory (validation products have none).
 
@@ -145,12 +149,16 @@ the embeddings for file 69 are available in release v1.0:
   - File 81 (0.86735): `python full20/make_full20_submission.py --compare-e20 --add /path/to/full20_E20.zip`
     writes `full20/submissions/preview_B20_D20_E20_legacyF_votes75/2022130213_final.csv`
     (SHA-256 `8d1f5b33b6c51dbd228e2af6382c95f0b7326016413544e29aec025a7551756e`).
-  - Final file 85 (0.87108), with the three ZIPs in `full20/verified_exports/`:
+  - File 85 (0.87108), with the three ZIPs in `full20/verified_exports/`:
     `python full20/competition81.py . full20/competition81.json`,
     `python full20/cache81.py . full20/cache81.npz`, then
     `python full20/build_gap81.py . full20/cache81.npz full20/submissions full20/competition81.json full20/gap81_summary.json`
     writes `full20/submissions/preview_81_gap_fixed/2022130213_final.csv`
     (SHA-256 `81065921a5017ce27d808ee8686e42496faf5d6faaee4e14b1f6a103334a40c2`).
+  - To reproduce the selected file 88 (0.87742), reuse the cache and coefficients from file 85.
+    Run `python full20/tune85.py . full20/slots85.json --cache full20/cache81.npz --targets 3.50 3.20 3.80 2.60 2.80`.
+    The output for file 88 is `full20/submissions/preview_85_slots320/2022130213_final.csv`
+    (SHA-256 `48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af`).
 
 ## Pretrained models
 
