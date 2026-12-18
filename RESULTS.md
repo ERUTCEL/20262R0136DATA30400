@@ -120,8 +120,8 @@ Every train product is unique and no val product is in `train_split`, so
 dropping train-labelled products from candidates looked like a free +8pp on
 val. But that disjointness is guaranteed by how val was carved out of train,
 not evidence about test. Rows 7 vs 8 isolate it: same model, exclusion only,
-0.578 -> 0.318 on Kaggle. The exclusion removes ~45% of correct answers,
-i.e. roughly half of the test products also have a train instance.
+0.5776 to 0.3184 on the public leaderboard. The relative drop was 44.9%. Filtering
+changes the top ten, so this drop supports overlap but cannot identify its prevalence.
 A nearest-train-query similarity test (`analysis/overlap.py`) did *not*
 detect this overlap (test and val distributions are identical), so
 review-quintuple similarity is not sensitive to "same product, different

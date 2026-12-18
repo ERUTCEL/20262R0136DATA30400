@@ -43,3 +43,6 @@ report/*.aux
 report/*.log
 report/*.out
 report/*.synctex.gz
+
+# Local case-study output contains excerpts from course reviews
+/analysis/case_study.txt

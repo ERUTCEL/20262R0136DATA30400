@@ -18,8 +18,8 @@ Up-to-date tables live in `RESULTS.md`.
 - Concatenated 5 reviews: mean 390 words, median 297 -- longer than the
   256-token window of MiniLM, so naive concatenation silently drops reviews
   3-5.
-- Inferred from Kaggle (Section 4): roughly **half of the test products also
-  have a train instance**.
+- The exclusion experiment in Section 4 supports train/test product overlap.
+  The proportion of test products seen in training is unknown.
 - Only review `text` is used so far; rating/votes/verified/timestamp and
   category labels are unused.
 
@@ -107,8 +107,8 @@ Up-to-date tables live in `RESULTS.md`.
   bi-encoder: no exclusion 0.5776 vs. exclusion **0.3184**.
 - Why val was misleading: val was carved out of train, so "val products are
   never train products" holds by construction and says nothing about test.
-  In reality about half of test products have a train instance; the
-  exclusion deleted their answers.
+  The public score dropped by 44.9% relative to the unfiltered ranking.
+  Filtering also promotes alternative candidates, so the overlap rate cannot be read off this drop.
 - A similarity-based overlap check (nearest-train-query cosine for test vs.
   val, `analysis/overlap.py`) showed identical distributions and failed to
   detect the overlap: five other reviews of the same product are not
@@ -146,7 +146,7 @@ Up-to-date tables live in `RESULTS.md`.
   better first stage is the next lever, not more tuning of this model.
 
 ### 2.9 In progress / not yet evaluated
-- Train-review memory (`src/memory.py`): since ~half the test products have
+- Train-review memory (`src/memory.py`): when test products have
   train reviews, match the query's reviews against train reviews (dense
   with the fine-tuned encoder, and BM25) and add those item_ids as a channel.
   Validated with a proxy split (`src/make_proxy.py`: half of val gets 2
@@ -179,12 +179,12 @@ Up-to-date tables live in `RESULTS.md`.
 - Sparse Sinkhorn (iterated inverted softmax): val 0.752 -> 0.82, Kaggle
   0.796-0.76 (worse). Claim post-processing: written, not scored.
 - BM25 fused into the ensemble: val unchanged (0.752 at best).
-- Lesson: val products never have a train instance while ~half of test
+- Lesson: val products never have a train instance while some test
   products do, so one-to-one post-processing tuned on val does not transfer;
   model improvements (training, ensembling) moved val and Kaggle together.
 
 ### 2.12 Case study material
-`analysis/case_study.py` -> `analysis/case_study.txt` (val, final ensemble, no
+`analysis/case_study.py` -> `analysis/case_study.txt` (local output only, 18k B/D/E/F validation ensemble, no
 memory): 311 confident successes, 260 near misses (gold rank 11-30), 28 far
 misses (rank > 200) out of 2,000.
 - Success TR00577 (shower curtain): "shabby chic", "ruffle", "84-inch",
