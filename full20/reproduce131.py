@@ -1,4 +1,4 @@
-"""Rebuild the submitted ranking with only the three pinned exports."""
+"""Rebuild the submitted ranking with only the four pinned exports."""
 import json
 import os
 from pathlib import Path
@@ -17,9 +17,10 @@ INPUTS = {
     ROOT / "release_embeddings.zip": "b19f800c35433d8e6d91f66470cc289b03994200c8c00a72f580d89e5a3b479b",
     EX / "full20_E20.zip": "f51446a79f58d815ea2af8ed3f378d5a27425977f4a4b2799509f24e9837e3b3",
     EX / "emb_M.zip": "c4461b94940538cce42dd33f8cc6b16a0d6e6306cee0bb9e5947e1c3aa69a074",
+    EX / "emb_RB.zip": "eff31f5a1f442478bb1cb083118982be593270342530a2cf538bf7f5836b8bd0",
 }
-EXPECTED = "c4635db990b1d25c03552e6162b9fa52c33b02693166462a2f47547aaac29a4a"
-TAG = "M30_E2040_F30_g100_s280"
+EXPECTED = "9b69be1a16d97b84f4ff4c310d1ba09500b26e2686e96b4ca3921b3e72d4f2de"
+TAG = "M20_E2040_F20_RB20_g100_s280"
 
 
 def prepare():
@@ -31,7 +32,8 @@ def prepare():
         if args["base_model"] != "sentence-transformers/all-roberta-large-v1":
             raise ValueError("Unexpected E20 base")
     for path, arm, prefix in [(ROOT / "release_embeddings.zip", "emb11_F", "checkpoints/"),
-                              (EX / "emb_M.zip", "emb_M", "")]:
+                              (EX / "emb_M.zip", "emb_M", ""),
+                              (EX / "emb_RB.zip", "emb_RB", "")]:
         folder = ROOT / "checkpoints" / arm
         folder.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(path) as z:
@@ -40,6 +42,15 @@ def prepare():
                 if (args["base_model"] != "sentence-transformers/msmarco-MiniLM-L12-cos-v5"
                     or args["train"] != ["data/train_split.json"] or args["epochs"] != 8):
                     raise ValueError("Unexpected M training inputs")
+            if arm == "emb_RB":
+                log = json.loads(z.read("model_RB/train_log.json"))
+                config = log["args"]
+                saved = [row["epoch"] for row in log["history"] if row.get("saved")]
+                if (config["base_model"] != "FacebookAI/roberta-base"
+                    or config["train"] != ["data/train_split.json"]
+                    or config["val"] != "data/val_split.json"
+                    or config["epochs"] != 8 or saved != [2, 4, 6]):
+                    raise ValueError("Unexpected RB training run or selected epoch")
             for key in ("train", "val", "test", "catalog"):
                 for ext in (".npy", "_ids.json"):
                     name = key + ext
@@ -56,12 +67,12 @@ def main():
     final = out / OFFICIAL
     with tempfile.TemporaryDirectory(dir=out) as temp:
         subprocess.run([sys.executable, str(HERE / "eligible_grid.py"), temp,
-                        "emb_M=0.3,E20=0.4,emb11_F=0.3"], check=True, cwd=ROOT,
+                        "emb_M=0.2,E20=0.4,emb11_F=0.2,emb_RB=0.2"], check=True, cwd=ROOT,
                        env=dict(os.environ, GAMMAS="1.0", SLOTS="2.8", FINAL_ONLY="1"))
         candidate = Path(temp) / (TAG + ".csv")
         digest = sha(candidate)
         if digest != EXPECTED:
-            raise ValueError(f"File 110 SHA-256 mismatch ({digest}). Check versions and BLAS.")
+            raise ValueError(f"File 131 SHA-256 mismatch ({digest}). Check versions and BLAS.")
         if final.exists() and sha(final) != digest:
             backup = out / ("archived_" + sha(final) + ".csv")
             if not backup.exists():

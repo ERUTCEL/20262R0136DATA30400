@@ -1,0 +1,15 @@
+{
+  "id": "kangyeoncc/data304-train-rb",
+  "title": "data304-train-rb",
+  "code_file": "run.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [
+    "kangyeoncc/data304-course-private"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

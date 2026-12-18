@@ -1,5 +1,6 @@
 """Eligible-checkpoint ensembles only: emb_M (msmarco-MiniLM-L12-cos-v5, 18k), E20 (all-roberta-large-v1
-refit, 20k), emb11_F (all-roberta-large-v1 continuation, 18k), emb10_E (18k).
+refit, 20k), emb11_F (all-roberta-large-v1 continuation, 18k), emb10_E (18k),
+emb_RB (FacebookAI/roberta-base, 18k).
 
 Candidates are recomputed from scratch for every weight set (no cache81.npz, no competition81.json).
 For each weight set: date/vote evidence gamma in {0.5, 0.75, 1.0}; memory slots set by an untrained
@@ -18,10 +19,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
 SETS = [dict((kv.split("=")[0], float(kv.split("=")[1])) for kv in s.split(",")) for s in sys.argv[2:]]
-ALLOWED = {"emb_M", "emb10_E", "emb11_F", "E20"}
+ALLOWED = {"emb_M", "emb10_E", "emb11_F", "E20", "emb_RB"}
 if not SETS or any(not set(w) <= ALLOWED or abs(sum(w.values())-1) > 1e-9
                    or any(not 0 < v <= 1 for v in w.values()) for w in SETS):
-    raise SystemExit("Expected positive weights summing to one for M, E, F or E20 only")
+    raise SystemExit("Expected positive weights summing to one for M, E, F, E20 or RB only")
 GAMMAS = tuple(float(x) for x in os.environ.get("GAMMAS", "0.5,0.75,1.0").split(","))
 SLOTS = tuple(float(x) for x in os.environ.get("SLOTS", "2.6,2.8,3.0,3.2,3.4,3.6,3.8,4.0").split(","))
 
