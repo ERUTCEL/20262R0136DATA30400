@@ -10,8 +10,8 @@ import numpy as np
 from case_overlap import CASES
 from fusion_v7 import bank_lse, load
 
-EMBS = ["checkpoints/emb7_B", "checkpoints/emb9_D", "checkpoints/emb10_E", "checkpoints/emb11_F"]
-W = [0.3, 0.3, 0.2, 0.2]; BETA, ALPHA = 20.0, 0.5
+EMBS = ["checkpoints/emb10_E", "checkpoints/emb11_F"]
+W = [0.5, 0.5]; BETA, ALPHA = 20.0, 0.5
 val = json.loads(Path("data/val_split.json").read_text(encoding="utf-8"))
 sc = 0
 for w, e in zip(W, EMBS):
@@ -22,11 +22,26 @@ for w, e in zip(W, EMBS):
         load_ids = item_ids
     assert va_ids == [q["query_id"] for q in val]
     assert item_ids == load_ids and len(va) == len(val)
-    sc = sc + w * (va @ cat.T - (ALPHA / BETA) * bank_lse(np.vstack([va, qt]), cat, BETA, chunk=512)[None, :])
+    raw = va @ cat.T
+    gold_cols = {x: j for j, x in enumerate(item_ids)}
+    label = np.array([gold_cols[q["item_id"]] for q in val])
+    def recall(scores):
+        hits = (scores > scores[np.arange(len(label)), label, None]).sum(1) < 10
+        return hits.mean()
+    calibrated = raw - (ALPHA / BETA) * bank_lse(np.vstack([va, qt]), cat, BETA, chunk=512)[None, :]
+    print(e, "cosine", recall(raw), "inverted", recall(calibrated), flush=True)
+    if e == EMBS[0]:
+        cosine = 0
+    cosine = cosine + w * raw
+    sc = sc + w * calibrated
+    del raw, calibrated, cat
+print("E+F cosine", recall(cosine))
+del cosine
 pos = {i: k for k, i in enumerate(item_ids)}
 gold = np.array([pos[q["item_id"]] for q in val])
 g = sc[np.arange(len(val)), gold]
 rank = (sc > g[:, None]).sum(1)
+print("rank buckets 1, 2-10, 11-50, 51-200, 201+", np.histogram(rank, [0, 1, 10, 50, 200, 50001])[0])
 top = np.argsort(-sc, 1)[:, :3]
 margin = g - np.where(top[:, 0] == gold, sc[np.arange(len(val)), top[:, 1]], sc[np.arange(len(val)), top[:, 0]])
 succ = np.where((rank == 0) & (margin > 0.08))[0]

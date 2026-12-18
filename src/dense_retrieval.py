@@ -1,7 +1,7 @@
 """Dense bi-encoder retrieval baseline.
 
 Encodes catalog metadata and review text with a pretrained sentence
-embedding model (not fine-tuned on Amazon data, per the honor code) and
+embedding model and
 ranks products by cosine similarity. Catalog embeddings are cached to
 checkpoints/ since re-encoding 50k products is the slow part.
 """
@@ -17,7 +17,7 @@ from tqdm import tqdm
 from config import CATALOG_PATH, CKPT_DIR, TOP_K, set_seed
 from data_utils import load_catalog, load_test_queries, load_train_gold
 
-DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+DEFAULT_MODEL = "sentence-transformers/msmarco-MiniLM-L12-cos-v5"
 
 
 QUERY_FORMAT_FILE = "query_format.json"
@@ -42,8 +42,6 @@ def query_words_per_review(model_name: str):
 
 
 def cache_name_for(model_name: str) -> str:
-    if model_name == DEFAULT_MODEL:
-        return "catalog_emb.npy"
     slug = os.path.normpath(model_name).replace(os.sep, "_").replace("/", "_").replace(":", "")
     return f"catalog_emb_{slug}.npy"
 
