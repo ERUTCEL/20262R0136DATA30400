@@ -21,16 +21,16 @@
 \begin{abstract}
 Each query consists of five reviews of one product, and the task is to rank the 50,000 catalog products so that the
 correct one is in the top 10. Our system scores every catalog product with an ensemble of four fine-tuned bi-encoders
-(MiniLM, MPNet and two RoBERTa-large checkpoints), corrected by an inverted softmax over the test queries (different
-queries describe different products). About half of the test products also appear in the training data. For them a
+(MiniLM, MPNet and two RoBERTa-large checkpoints), corrected by an inverted softmax over the test queries (we assume that different
+queries describe different products). An estimated half of the test products also appear in the training data. For them a
 \emph{dated review memory} compares the query with the product's labelled training reviews, both by text and by when
-the reviews were written, and a capacity penalty lets each training product answer at most one query. A leaderboard
+the reviews were written, and a soft capacity penalty discourages one training product from answering many queries. A leaderboard
 probe that removes all training products showed where points were lost: the memory pulled training products into
 queries about new products and identified the exact training product poorly. The review dates fixed much of both and
 raised the score from 0.805 to 0.846. Blending in a small classifier that compares the review dates and helpful-vote
 counts of the two review sets, on top of encoders refit on all 20{,}000 training products, raised it further. The
 final system, after a per-query reallocation of the top-10 slots between training and new products, reaches a public
-Kaggle Recall@10 of \textbf{0.87108},
+Kaggle Recall@10 of \textbf{0.87742},
 compared with 0.198 for BM25, 0.357 for off-the-shelf dense retrieval and 0.395 for dense retrieval followed by a
 learning-to-rank cross-encoder. We also report the ideas that did not transfer from validation to the leaderboard and
 explain why.
@@ -43,9 +43,8 @@ explain why.
 The catalog contains 50{,}000 products with a title, store, feature list and description. The description is empty
 for 39.7\% of the products. \texttt{train\_gold.json} has 20{,}000 instances of five reviews, each with its product and
 one of 500 category paths. The test set has 19{,}858 unlabelled instances. Every review also has a rating, a
-helpful-vote count, a verified-purchase flag and a timestamp. Five concatenated reviews average 390 words. They
-describe use and experience ([omitted], [omitted]) rather than the catalog's
-specification vocabulary.
+helpful-vote count, a verified-purchase flag and a timestamp. Five concatenated reviews average 378 words in training and 397 in
+test. They mostly describe use and experience rather than the catalog's specification vocabulary.
 
 \textbf{Validation split.} We hold out 2{,}000 training instances (seed 42) as a validation set (``val''). Because
 every training instance is a different product, val products never appear in the remaining 18{,}000 training
@@ -68,7 +67,7 @@ most of the gaps between val and leaderboard scores.
 \node[box, right=8mm of enc, minimum width=36mm] (is) {$-\frac{\alpha}{\beta}\log\sum_{q'}e^{\beta\cos(q', m_i)}$\\inverted softmax (test bank)};
 \node[box, right=8mm of enc, yshift=-10mm, minimum width=36mm] (mem) {$+\lambda(\cos(q, r_i)-\tau)$\\review memory (train products)};
 \node[box, fill=green!8, right=6mm of is, minimum width=22mm] (ens) {weighted sum\\$0.3s_B{+}0.3s_D$\\$+0.2s_E{+}0.2s_F$};
-\node[box, fill=yellow!12, right=5mm of ens, minimum width=26mm] (date) {train products:\\$(1{-}\gamma)\,$date terms\\$+\,\gamma\,$learned date/vote\\evidence};
+\node[box, fill=yellow!12, right=5mm of ens, minimum width=26mm] (date) {train products:\\$(1{-}\gamma)\,$date terms\\$+\,\gamma\,$learned date and\\helpful-vote evidence};
 \node[box, fill=yellow!12, below=4mm of date, minimum width=26mm] (cap) {capacity penalty\\+ per-query slot\\allocation};
 \node[box, fill=green!15, right=5mm of date] (out) {top-10\\product IDs};
 \node[box, fill=gray!8, below=4mm of mem, minimum width=36mm, font=\scriptsize] (tg) {train\_gold reviews $r_i$ (text, dates) of 20k products};
@@ -83,8 +82,9 @@ most of the gaps between val and leaderboard scores.
 \caption{Framework of the final solution. Every model embeds the query and all 50{,}000 products. Its cosine scores are
 corrected by the inverted softmax and the review memory, and the four corrected score matrices are summed with fixed
 weights. For the 20{,}000 training products the score then adds review-date evidence: the two hand-set date terms,
-blended with the output of a classifier on review dates and helpful votes. A capacity penalty lets each training
-product answer at most one test query. Hyper-parameters: $\beta=20$, $\alpha=0.5$, $\lambda=0.5$, $\tau=0.22$,
+blended with the output of a classifier on review dates and helpful votes. A soft capacity penalty discourages a
+training product from answering several test queries, and the top-10 slots are then split per query between training
+and other products. Hyper-parameters: $\beta=20$, $\alpha=0.5$, $\lambda=0.5$, $\tau=0.22$,
 $w_t=0.04$, $w_o=0.05$, $\gamma=0.75$; capacity $\beta_c=20$, $\alpha_c=0.5$.}
 \label{fig:framework}
 \end{figure}
@@ -97,9 +97,9 @@ systems used a reranking cross-encoder on top of candidates. Every one of them w
 BM25 top-50 contained the gold product only 37.8\% of the time. Fine-tuning the bi-encoder itself moved the score far
 more than any reranker (Table~\ref{tab:results}).
 
-\textbf{Inverted softmax over the test bank.} Different test instances describe different products (as in training,
-where all 20{,}000 products are distinct). In high-dimensional embedding spaces a few ``hub'' products are the nearest
-neighbour of many queries; at most one of those queries can be correct. We therefore subtract from each product's
+\textbf{Inverted softmax over the test bank.} We assume that different test instances describe different products (as
+in training, where all 20{,}000 products are distinct); the data description does not state it. In high-dimensional embedding spaces a few ``hub'' products are the nearest
+neighbour of many queries; under this assumption at most one of them can be correct. We therefore subtract from each product's
 score a soft count of how close \emph{all} test queries are to it:
 \[ s_m(q,i) = \cos(q,m_i) - \tfrac{\alpha}{\beta}\log\textstyle\sum_{q'\in\mathcal{Q}_{\text{test}}}\exp(\beta\cos(q',m_i)). \]
 This uses only unlabelled test reviews, which the assignment allows. On val it adds about 2pp (MiniLM: 0.6275 to 0.647);
@@ -108,8 +108,8 @@ on Kaggle the same model reached 0.669.
 \textbf{Review memory.} For the 20{,}000 training products we also have five reviews written by real customers. Their
 language is far closer to a query's language than the product's metadata is. For these products we add
 $\lambda(\cos(q,r_i)-\tau)$, where $r_i$ is the embedding of the product's training reviews. $\tau$ is a threshold, so
-that only clearly similar review sets raise the score. About 51\% of the test products also have a training instance
-(Section~\ref{sec:loss}), which makes this a large post-hoc gain (+4.5pp for MiniLM, Table~\ref{tab:results}).
+that only clearly similar review sets raise the score. An estimated 51\% of the test products also have a training instance
+(a leaderboard probe, Section~\ref{sec:loss}), which makes this a large post-hoc gain (+4.5pp for MiniLM, Table~\ref{tab:results}).
 
 \textbf{Review dates in the memory.} The memory asks whether two sets of reviews are about the same product. Text
 alone answers this poorly (Section~\ref{sec:loss}). Reviews of one product, however, are written in the same period:
@@ -134,21 +134,23 @@ $e_{\text{old}} = -0.11 + w_t\,\mathrm{near} + w_o\,\mathrm{overlap}$ in the pro
 $S \leftarrow S + \gamma\,(e_{\text{new}} - e_{\text{old}})$. Only the top 50 training products of each query are
 re-scored, so the candidate list is unchanged.
 
-\textbf{Capacity penalty.} Each training product can be the answer to at most one test query. A product that one query
-matches very strongly is therefore unlikely to be the answer of another. We keep the top 50 training products of every
+\textbf{Capacity penalty.} Under the same assumption, a training product is the answer to at most one test query, so a
+product that one query matches very strongly is unlikely to be the answer of another. We keep the top 50 training products of every
 test query and apply one inverted-softmax step restricted to them:
 $S(q,i) \leftarrow S(q,i) - \tfrac{\alpha_c}{\beta_c}\big(\log\sum_{q'}e^{\beta_c S(q',i)} - \text{median}\big)$.
 Unlike the Sinkhorn variants of Section~\ref{sec:val}, it touches only training products and uses the final scores
-(including dates), where the true matches are sharp.
+(including dates), where the true matches are sharp. The penalty is soft, not a one-to-one constraint: in the final
+file 2{,}407 training products are still ranked first for more than one query.
 
 \textbf{Per-query slot allocation.} The top 10 mixes training products (scored with the memory) and new products
 (scored from metadata only), and the two scores are not on one scale. How many slots each side deserves differs per
 query: when the best training product is far ahead of the others, the query is probably about it. A listwise linear
-re-scorer (softmax over each query's 50 training and 10 other candidates, L2 penalty) is fitted on the 3-vs-2 proxy.
+re-scorer (softmax over each query's 50 training and 60 other candidates, L2 penalty) is fitted on the 3-vs-2 proxy.
 Its features are within-query contrasts only: the score, a training-product indicator and their product, and the
 spreads of the top training and top other scores (1st vs.\ 5th and 10th, and the two 10th scores). The order within each
-group is kept. Because the proxy's share of seen products differs from the test, a common offset then fixes the
-average number of training products in the top 10 to that of the unadjusted ranking (3.98).
+group is kept. Because the proxy's share of seen products differs from the test, a common offset then sets the
+average number of training products in the top 10 (it still varies per query). The unadjusted ranking has 3.98; the
+final system uses 3.20.
 
 \textbf{Ensemble of different backbones.} The four models are a small (MiniLM-L6, 22M), a base (MPNet, 110M) and a
 large (RoBERTa, 355M) encoder; F is E trained for four more epochs. Errors of different architectures are only partly
@@ -158,7 +160,8 @@ correlated, so a weighted sum of their corrected scores helps. Weights were chos
 All pretrained checkpoints (\texttt{sentence-transformers/all-MiniLM-L6-v2}, \texttt{all-mpnet-base-v2},
 \texttt{all-roberta-large-v1}) were checked against their model cards. Their training collections (Reddit, S2ORC,
 WikiAnswers, PAQ, Stack Exchange, MS MARCO, and others) contain no Amazon data. The cross-encoders we tried were trained
-on MS MARCO only. No external data and no LLM API were used.
+on MS MARCO only. No external data were used, and the pipeline makes no external LLM API calls. LLM assistants were
+used only as coding and writing aids; the author reviewed all code and text.
 
 %--------------------------------------------------------------------------------------------------
 \section{Training Process}
@@ -198,7 +201,8 @@ chunk size (12 for RoBERTa-large), so a batch of 64 fits on one 24\,GB NVIDIA L4
 C/D: MPNet, 2 epochs at batch 16 (C), then 6 more at batch 64 (D). E: RoBERTa-large, 4 epochs, batch 64; F: E for 4
 more epochs. Training times on the L4 were 25\,min (B), 2.4\,h (D), 2.8\,h (E) and 2.9\,h (F). For the final system,
 B, D and E were refit from the pretrained checkpoints on all 20{,}000 training products (train and val merged) with the
-same recipe: B and D for 8 epochs, E for 4 (31\,min, 3.4\,h and 3.1\,h including export). F stays the original
+same recipe: B and D for 8 epochs, E for 4, with gradient-cache chunks of 24 (D) and 10 (E) (31\,min, 3.4\,h and
+3.1\,h including export). F stays the original
 continuation of the 18k-trained E. This removes the held-out set, so the refits were judged only on the leaderboard. All seeds (Python,
 NumPy, PyTorch, CUDA) are fixed to 42. After training, embeddings are exported once, and all scoring, tuning and
 ensembling run on CPU.
@@ -206,7 +210,7 @@ ensembling run on CPU.
 %--------------------------------------------------------------------------------------------------
 \section{Experimental Results}\label{sec:results}
 
-\begin{table}[t]
+\begin{table}[p]
 \caption{Recall@10 on our validation split (2{,}000 unseen products, no memory available) and on the public Kaggle
 leaderboard. ``IS'' = inverted softmax; ``mem'' = review memory. Values in parentheses are on the test-like proxy of
 Section~\ref{sec:loss} (3 val reviews as the query, the other 2 in the memory for half of the products; the plain
@@ -254,9 +258,12 @@ memory scores 0.6525 there). Grey rows were tried and rejected.}
 & + E refit on all 20k products, $\gamma=0.75$ & -- & 0.8674 \\
 & \quad same, original F dropped (E20 weight 0.4) & -- & 0.8633 \\
 \midrule
-\multirow{3}{*}{Slot allocation} & re-scorer, free share & (0.745) & 0.8606 \\
+\multirow{6}{*}{Slot allocation} & re-scorer, free share & (0.745) & 0.8606 \\
 & half re-scorer, half previous score & (0.743) & 0.8651 \\
-& \textbf{re-scorer, share fixed to 3.98 (final)} & (0.739) & \textbf{0.8711} \\
+& re-scorer, share fixed to 3.98 slots & (0.743) & 0.8711 \\
+& \quad share 3.50 slots & (0.744) & 0.8757 \\
+& \textbf{\quad share 3.20 slots (final)} & (0.743) & \textbf{0.8774} \\
+& \quad share 2.60 slots & (0.736) & 0.8771 \\
 \midrule
 \multirow{8}{*}{Rejected} & \color{gray} ``Exclude train products'' (fine-tuned bi-encoder) & \color{gray}0.6545 & \color{gray}0.3184 \\
 & \color{gray} Sparse Sinkhorn (iterated IS) on B+D+E, 1 / 2 iterations & \color{gray}0.82 & \color{gray}0.79 / 0.76 \\
@@ -297,7 +304,11 @@ all 20{,}000 products alone did not change the score ($-$0.05pp); replacing only
 else fixed, added 0.18pp (0.8655 to 0.8674), while also dropping the 18k-trained F lost 0.40pp (0.8633): the older model still adds diversity. Neither effect can be measured offline because no held-out products
 remain. (6) \emph{Per-query slot allocation}: +0.37pp (0.8674 to 0.8711) when the overall share of training products is
 kept, but $-$0.67pp when the re-scorer also sets that share. On the proxy (baseline 0.734) all three variants gained
-0.5--1.1pp; only the share-preserving one transferred, the same lesson as Section~\ref{sec:val}.
+0.9--1.1pp; only the share-preserving one transferred, the same lesson as Section~\ref{sec:val}. Giving fewer slots to
+training products then helped further: 3.50 slots scored 0.8757, 3.20 slots 0.8774 (final, +1.0pp over 0.8674) and 2.60
+slots 0.8771. The proxy is flat over this range (0.743--0.744 between 3.2 and 4.0 slots, 0.736 at 2.6), so the share
+was chosen on the leaderboard; that the optimum lies below 3.98 agrees with the probe of Section~\ref{sec:loss}, where
+training products crowded out the answers of queries about new products.
 
 %--------------------------------------------------------------------------------------------------
 \section{Where the Points Are Lost}\label{sec:loss}
@@ -355,20 +366,21 @@ We inspected the final ensemble on val (scores without memory). 311 of the 2{,}0
 
 \textbf{Success: a shower curtain (TR00577).} The reviews mention [omitted], [omitted], [omitted] and
 [omitted] size that was hard to find. The gold product's title is ``Gypsy 84 Cream Shower Curtain \dots\ Shabby Chic
-Ruffled Fabric'', and it is ranked first with a margin of 0.11 over another cream ruffled curtain. The tropical shower curtain in
-the assignment's Figure~1 is matched the same way, through design words in its reviews. \emph{A tropical floral pattern
-of hibiscus-like blooms and greenery brings soft, natural colours and a vacation-like feeling into the bathroom, so the
-space feels calm and resort-like rather than purely functional, which the reviewers describe as ``serene''.}
+Ruffled Fabric'', and it is ranked first with a margin of 0.11 over another cream ruffled curtain. The tropical shower curtain of the
+assignment's Figure~1 (an illustration, not one of our validation cases) would be matched the same way, through design
+words in its reviews. \emph{Its tropical floral pattern of bright blooms and greenery brings natural colours and a
+vacation-like feeling into the bathroom, so the space feels calm and resort-like rather than purely functional; one
+review in that figure calls the bath ``very serene''.}
 
 \textbf{Success: a spatula (TR03207).} One reviewer writes [omitted]. Together with
-[omitted] and [omitted], this rare material word identifies the Ram-Pro melamine turner even though the other
-four reviews are complaints ([omitted], [omitted]) that fit almost any utensil. Specific, uncommon attributes
+[omitted] and [omitted], this rare material word identifies the Ram-Pro melamine turner even though other
+reviews are generic complaints ([omitted], [omitted]) that would fit many utensils. Specific, uncommon attributes
 (material, size, brand, design) are what the fine-tuned encoders rely on.
 
 \textbf{Failure: a saucepan (TR04729, gold at rank 11).} The top predictions are other Circulon pans (a 1.5-quart
-covered saucepan and an ``Everything Pan''). The reviews name the brand and [omitted], but not the straining lid or
+covered saucepan and an ``Everything Pan''). The reviews name the brand and talk about [omitted], but not the straining lid or
 3-quart size that distinguish the gold. Many failures are \emph{same-brand or same-line variants}. The text needed to
-separate them is often missing from all five reviews, so no text-only model can resolve them.
+separate them is often missing from all five reviews, which leaves a text-only model little to go on.
 
 \textbf{Failure: a lunch bag (TR11302, rank 18) and a coffee table (TR00413, rank 380).} The lunch-bag reviews are
 generic ([omitted], [omitted], [omitted]), and dozens of insulated lunch bags match equally well. The
@@ -382,21 +394,21 @@ retriever, and category supervision did not help because the misses already shar
 language to specification language, which is where val (unseen products only) stays at 0.75. (3) Matching a query to
 the right training product is the larger lever. Review dates were worth more than a review encoder fine-tuned on
 6{,}000 self-labelled test/training pairs, which did not improve the leaderboard (0.8456). (4) Parameters that only
-concern training products ($\tau$, $w_t$, $w_o$, the capacity penalty) cannot be validated offline. We screened them on
+concern training products ($\tau$, $w_t$, $w_o$, the capacity penalty, the number of memory slots) cannot be validated offline. We screened them on
 the proxy and chose them on the leaderboard over small grids, so the public score of the final settings is slightly
 optimistic. Each change we kept was worth several times the 0.1--0.3pp differences between neighbouring settings.
 
 %--------------------------------------------------------------------------------------------------
 \section{Reproducibility}
-The repository contains the full pipeline (\texttt{run\_pipeline.sh}: split, training of B, C, D, E, F, embedding
-export, and the scoring in \texttt{analysis/make\_sub\_claim.py}). Every stage is skipped when its output exists.
-GPU training in mixed precision is not bit-for-bit deterministic, so the exported embeddings of the models are
-released (link in the README). With them, a fresh clone and the course data reproduce the 0.8464 file byte for byte
-on a CPU in 5--10 minutes. The full-data refit and the learned date/vote evidence are in \texttt{full20/} (training
-notebook, scorer, classifier; \texttt{make\_full20\_submission.py -{}-compare-e20} writes the full-data ensemble, and
-\texttt{build\_gap81.py} the final slot allocation) and
-\texttt{analysis/full20\_vote\_sweep.py} (the $\gamma$ sweep). The embeddings of the three refits are released as well
-(GitHub release v1.1). All seeds are fixed to 42, and every experiment in this report has its script in the repository and its
-numbers in \texttt{RESULTS.md}.
+The repository contains the full pipeline in \texttt{run\_pipeline.sh}: split, training of B, C, D, E, F, embedding
+export and the 0.8464 reference ensemble (\texttt{analysis/make\_sub\_claim.py}, stages 1--8), then the full-data
+refits, the learned date/vote evidence and the slot allocation (\texttt{full20/}: \texttt{cache81.py} and
+\texttt{tune85.py}, which reuses the re-scorer coefficients fitted once on the proxy and stored in
+\texttt{competition81.json}; stage 9), which write \texttt{submissions/2022130213\_final.csv} and check its SHA-256. Every stage
+is skipped when its output exists. GPU training in mixed precision is not bit-for-bit deterministic, so the exported
+embeddings are released on GitHub (v1.0: B, D, E and the original F; v1.1: the refits B20, D20, E20, with
+SHA-256 sums; links in the README). With them, a
+fresh clone and the course data reproduce the final file byte for byte on a CPU. All seeds are fixed to 42, and every
+experiment in this report has its script in the repository and its numbers in \texttt{RESULTS.md}.
 
 \end{document}

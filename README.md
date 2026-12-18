@@ -7,6 +7,10 @@ products out of a catalog of 50,000 (metric: Recall@10).
 - File 88 achieved the best public Recall@10 of **0.87742** using B20, D20, E20 and the original F.
   It keeps the 75% date and helpful-vote blend and adjusts how many training products each query receives.
   The top ten contain 3.20 training products on average across all queries.
+- **Reproduce the final submission:** put the course data in `data/` and run `./run_pipeline.sh`
+  (see [Reproducing the final submission](#reproducing-the-final-submission)). It writes
+  `submissions/2022130213_final.csv` = file 88 and checks its SHA-256
+  (`48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af`).
 - [Full-data scoring instructions](full20/README.md) and [training log](FULL20_LOG.md)
 - Full experiment log: [`RESULTS.md`](RESULTS.md); method history and failure analysis: [`REPORT_NOTES.md`](REPORT_NOTES.md)
 
@@ -94,10 +98,11 @@ Kaggle scores listed in `RESULTS.md`.
 
 val numbers are without review memory (validation products have none).
 
-## Reproducing the reference ensemble (file 69)
+## Reproducing the final submission
 
-For files 76 and 77, follow [full20/README.md](full20/README.md). The legacy command below
-writes file 69 to the same student-ID filename. Run it in a separate checkout to preserve later submissions.
+`run_pipeline.sh` runs every stage and writes the final file 88 to `submissions/2022130213_final.csv`
+(file 69, the reference ensemble, goes to `submissions/reference_file69.csv`). Intermediate variants
+(files 76-86) are rebuilt with the commands in [full20/README.md](full20/README.md) and "Released files" below.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
@@ -108,7 +113,7 @@ Put the course files in `data/`: `catalog.json`, `train_gold.json`, `test_querie
 `category_taxonomy.txt`. Then:
 
 ```bash
-./run_pipeline.sh          # writes submissions/2022130213_final.csv
+./run_pipeline.sh          # writes submissions/2022130213_final.csv (file 88, 0.87742)
 ```
 
 | Stage | Command run by `run_pipeline.sh` | Output |
@@ -120,11 +125,15 @@ Put the course files in `data/`: `catalog.json`, `train_gold.json`, `test_querie
 | 5 | `src/biencoder_v7.py` (RoBERTa-large, 4 epochs) | `checkpoints/bi10_E` |
 | 6 | `src/biencoder_v7.py` (continue E) | `checkpoints/bi11_F` |
 | 7 | `src/export_embeddings.py` | `checkpoints/emb7_B`, `emb9_D`, `emb10_E`, `emb11_F` |
-| 8 | `analysis/make_sub_claim.py` (ensemble, inverted softmax, dated review memory, capacity penalty; CPU) | `submissions/2022130213_final.csv` |
+| 8 | `analysis/make_sub_claim.py` (ensemble, inverted softmax, dated review memory, capacity penalty; CPU) | `submissions/reference_file69.csv` |
+| 9 | downloads `full20_B20/D20/E20.zip` from release v1.1 into `full20/verified_exports/` if missing; `full20/cache81.py` (B20 0.3, D20 0.3, E20 0.2, F 0.2, 75% learned date/vote evidence); `full20/tune85.py --targets 3.20` (per-query slot allocation, 3.20 memory slots; CPU) | `submissions/2022130213_final.csv`, SHA-256 checked |
 
 Stages 2–7 need a GPU (we used one NVIDIA L4, 24 GB: arm B 25 min, arm D 2.4 h, arm E 2.8 h, arm F 2.9 h). A stage is
 skipped when its output exists, so the script can be restarted and can start from the released
-files below. Use `PYTHON=/path/to/python ./run_pipeline.sh` to select an interpreter.
+files below. With the four `checkpoints/emb*` folders from release v1.0 and the three ZIPs of release v1.1,
+only stages 8 and 9 run (CPU, about 20-30 minutes). The full-data refits B20, D20 and E20 were trained on
+SageMaker with `full20/queue20.py` (`python full20/pack.py .` regenerates that notebook); stage 9 uses their
+released embeddings. Use `PYTHON=/path/to/python ./run_pipeline.sh` to select an interpreter.
 
 ### Released files
 

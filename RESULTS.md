@@ -468,3 +468,11 @@ are not updated yet.
 
 2.60 slots is 0.03pp below 3.20 (file 88): the curve has flattened between 2.6 and 3.2. File 88 (0.87742) stays the
 local final file.
+
+### Final submission (2026-12-18)
+
+- File 88 (SHA-256 `48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af`) was resubmitted under the
+  required name `2022130213_final.csv` (12-18 09:2x KST): public 0.87742. Kaggle team name `korea-dt-08` checked.
+- `run_pipeline.sh` stage 9 rebuilds it. Verified from a fresh clone with the course data, the v1.0 embeddings and the
+  v1.1 ZIPs (stages 1-7 skipped, CPU only): the script printed "SHA-256 ... matches file 88"; stage 8 wrote
+  `reference_file69.csv` with md5 `aaff267970347952591f42833d5e1fd7` (file 69).
