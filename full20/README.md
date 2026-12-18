@@ -1,3 +1,9 @@
+# File 110 · current result 0.86806
+
+Use the [current README](../README.md) for reproduction and checkpoint eligibility.
+The material below is historical. B, C, D, B20, D20, their candidate lists and their
+fitted proxy coefficients are excluded from file 110. Do not run the old commands for submission.
+
 # Full-data experiments 76–79
 
 These four submissions use the same four encoders. MiniLM and MPNet were refit on all 20,000 products.

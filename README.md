@@ -1,221 +1,195 @@
 # DATA304 Final Project — Which Product Are These Reviews About?
 
-Each query is five reviews of one unknown product; the task is to return the 10 most likely
-products out of a catalog of 50,000 (metric: Recall@10).
+Student 2022130213 · Team korea-dt-08 · Public Recall@10 **0.86806** · **File 110**
 
-- Student ID `2022130213`, Kaggle team `korea-dt-08`
-- File 88 achieved the best public Recall@10 of **0.87742** using B20, D20, E20 and the original F.
-  It keeps the 75% date and helpful-vote blend and adjusts how many training products each query receives.
-  The top ten contain 3.20 training products on average across all queries.
-- **Reproduce the final submission:** put the course data in `data/`, prepare the release files below and run `./run_pipeline.sh`
-  (see [Reproducing the final submission](#reproducing-the-final-submission)). It writes
-  `submissions/2022130213_final.csv` = file 88 and checks its SHA-256
-  (`48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af`).
-- [Full-data scoring instructions](full20/README.md) and [training log](FULL20_LOG.md)
-- Full experiment log: [`RESULTS.md`](RESULTS.md); method history and failure analysis: [`REPORT_NOTES.md`](REPORT_NOTES.md)
+The submitted predictions combine M (0.30), E20 (0.40) and F (0.30), with full date and vote
+evidence and a 2.80 mean training-item count. File 88 (0.87742) used excluded checkpoints.
+We retain it only as a historical measurement. The required file is `submissions/2022130213_final.csv`.
+Its SHA-256 is `c4635db990b1d25c03552e6162b9fa52c33b02693166462a2f47547aaac29a4a`.
 
-## Reference ensemble (file 69)
+[Report](report/main.pdf) · [Experiments](RESULTS.md) · [Training log](FULL20_LOG.md) · [Analysis notes](REPORT_NOTES.md)
 
-```
-5 reviews ──► query text ──► bi-encoder B (MiniLM-L6)     ──► cosine to 50k product embeddings ─┐
-                         ├─► bi-encoder D (MPNet-base)    ──► cosine to 50k product embeddings ─┤
-                         ├─► bi-encoder E (RoBERTa-large) ──► cosine to 50k product embeddings ─┤
-                         └─► bi-encoder F (RoBERTa-large) ──► cosine to 50k product embeddings ─┤
-                                                                                             ▼
-      meta(q, p) = sum_m w_m * [ cos_m(q, p) - (alpha/beta) * logsumexp_q' beta*cos_m(q', p) ]
-                   weights B 0.3, D 0.3, E 0.2, F 0.2          metadata match + inverted softmax over the test queries
-                                                                                             ▼
-      train products only (dated review memory):
-      S(q, p) = meta(q, p) + lam * (sum_m w_m cos_m(q, train reviews of p) - tau)
-                           + wt * near(q, p) + wo * overlap(q, p)        review dates of q vs. the train reviews of p
-      capacity: S(q, p) -= alpha_c * (logsumexp_q' beta_c * S(q', p) - median) / beta_c
-                (each train product answers at most one test query)
-                                                                                             ▼
-                       top 10 of  {S on train products} U {meta on the other products}
-```
+## Reproducing file 110
 
-1. **Query / product text.** A query is the five reviews, each cut to its first 50 words, joined with
-   ` | `. A product is its title, store, features and description.
-2. **Fine-tuned bi-encoders** (`src/biencoder_v7.py`). Symmetric InfoNCE (scale 20) between queries and
-   their products with: in-batch negatives drawn from the same category (groups of 8 instances per
-   category), one randomly sampled negative from the 30 highest-ranked incorrect products per query,
-   shuffled review order and, for reviews over 50 words, a 30% chance of sampling a random 50-word
-   window, and an auxiliary review-to-review loss (3 reviews
-   of a product must retrieve its other 2). Large batches for MPNet use a gradient cache.
-   - Arm **B**: `all-MiniLM-L6-v2`, 8 epochs, batch 64 (val Recall@10 0.6275).
-   - Arm **C**: `all-mpnet-base-v2`, 2 epochs, batch 16 (val 0.685). Arm **D**: C continued for
-     6 epochs at batch 64 (val 0.712).
-   - Arm **E**: `all-roberta-large-v1`, 4 epochs, batch 64 (val 0.707). Arm **F**: E continued for
-     4 epochs (val 0.7035).
-3. **Inverted softmax** (`beta` 20, `alpha` 0.5). Assuming distinct queries tend to describe different
-   products, we penalise products close to many test queries. This step uses no test labels.
-4. **Ensemble.** Weighted sum of the four models' scores (B 0.3, D 0.3, E 0.2, F 0.2), weights from a
-   grid search on val (`analysis/ens_grid.py`).
-5. **Dated train-review memory** (`analysis/make_sub_claim.py`; `lam` 0.5, `tau` 0.22). The 20,000
-   `train_gold` products have five labelled reviews each. Their share among test targets is unknown.
-   For these products the reference score includes review similarity and two date terms.
-   The first is `-0.04 * log1p(min_gap)`, with the smallest of the 25 pairwise gaps in days.
-   The second uses the signed overlap `min(end_q, end_t) - max(start_q, start_t)`.
-   Divide by `max(1, min(span_q, span_t))`, clip to [-1, 1], then multiply by 0.05.
-   Among the 500 predicted pairs with the largest similarity margins, 96% had overlapping date
-   ranges and the median closest pair was 12 days apart. For 2,000 random pairs these values
-   were 40% and 250 days. These comparisons use predictions, with no test labels.
-6. **Capacity penalty** (`beta_c` 20, `alpha_c` 0.5). We assume distinct queries tend to describe
-   different products. A sparse inverted-softmax step over the top 50 training products per query
-   discourages repeated matches. A product can still rank first for more than one query.
+Use a fresh checkout and the four course files. The CPU script reads the original exports.
+It regenerates the split with seed 42 and loads no saved prediction cache. Start in the repository root.
 
-Hyper-parameters of steps 1-4 were chosen on the 2,000-instance validation split, whose products
-never occur in the training split. Steps 5-6 concern train products, which the validation split cannot
-contain; they were first checked on a test-like proxy (`analysis/proxy_cands.py`: 3 val reviews as the
-query, the other 2 in the memory for half of the products) and the final values were chosen from the
-Kaggle scores listed in `RESULTS.md`.
+1. Put `catalog.json`, `train_gold.json`, `test_queries.json` and `category_taxonomy.txt` in `data/`.
+2. Install Python 3.10 and the scoring dependencies below. Our CPU environment used Python 3.10.5
+   on Windows with Git Bash. Set `PYTHON` if your Python interpreter has a different name.
+3. With read access to the repository, download the **three required ZIPs** using the links or GitHub CLI below.
+   Leave these ZIPs intact. The exported embeddings are sufficient for CPU scoring.
 
-## Results (Kaggle Recall@10)
-
-| Method | val | Kaggle |
+| Release | Place in the checkout | SHA-256 |
 |---|---|---|
-| BM25 | 0.1825 | 0.1981 |
-| Dense retrieval, `all-MiniLM-L6-v2` zero-shot | 0.3440 | 0.3569 |
-| Dense top-30 + fine-tuned cross-encoder (learning to rank) | 0.3770 | 0.3951 |
-| Fine-tuned bi-encoder top-100 + cross-encoder, rank fusion | 0.6355 | 0.65132 |
-| Arm B + inverted softmax | 0.6470 | 0.66905 |
-| Arm B + inverted softmax + review memory | – | 0.71396 |
-| Arm C + inverted softmax + review memory | – | 0.74509 |
-| Ensemble B + C, inverted softmax + review memory | 0.7145 | 0.77127 |
-| Ensemble B + D, inverted softmax + review memory | 0.7320 | 0.78688 |
-| Ensemble B + D + E, inverted softmax + review memory | 0.7520 | 0.80179 |
-| Ensemble B + D + E + F, inverted softmax + review memory | 0.7535 | 0.80471 |
-| + review-date proximity in the memory | – | 0.83794 |
-| + review-date range overlap | – | 0.84520 |
-| + capacity penalty on train products (file 69) | – | 0.84640 |
-| Refit B and D on 20,000 products with the same scoring rule (file 76) | – | 0.84590 |
-| + 50% date and helpful-vote blend (file 77) | – | 0.86514 |
-| + 75% date and helpful-vote blend (file 78) | – | 0.86554 |
-| 100% date and helpful-vote blend (file 79) | – | 0.86383 |
-| + E refit on 20,000 products (E20), 75% blend (file 81) | – | 0.86735 |
-| Query-specific allocation, mean of 3.98 training products (file 85) | – | 0.87108 |
-| Mean of 3.50 training products (file 87) | – | 0.87571 |
-| **Mean of 3.20 training products (file 88, selected)** | – | **0.87742** |
-| Mean of 2.60 training products (file 89) | – | 0.87712 |
-
-val numbers are without review memory (validation products have none).
-
-## Reproducing the final submission
-
-`run_pipeline.sh` runs every stage and writes the final file 88 to `submissions/2022130213_final.csv`
-(file 69, the reference ensemble, goes to `submissions/reference_file69.csv`). Intermediate variants
-(files 76-86) are rebuilt with the commands in [full20/README.md](full20/README.md) and "Released files" below.
+| [v1.0](https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.0/release_embeddings.zip) | `release_embeddings.zip` | `b19f800c35433d8e6d91f66470cc289b03994200c8c00a72f580d89e5a3b479b` |
+| [v1.1](https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.1/full20_E20.zip) | `full20/verified_exports/full20_E20.zip` | `f51446a79f58d815ea2af8ed3f378d5a27425977f4a4b2799509f24e9837e3b3` |
+| [v1.2](https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.2/emb_M.zip) | `full20/verified_exports/emb_M.zip` | `c4461b94940538cce42dd33f8cc6b16a0d6e6306cee0bb9e5947e1c3aa69a074` |
 
 ```bash
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+python -m pip install numpy==2.2.6 scipy==1.15.3 scikit-learn==1.7.2 torch
+gh release download v1.0 -p release_embeddings.zip
+gh release download v1.1 -p full20_E20.zip -D full20/verified_exports
+gh release download v1.2 -p emb_M.zip -D full20/verified_exports
+bash run_pipeline.sh
 ```
 
-Put the course files in `data/`: `catalog.json`, `train_gold.json`, `test_queries.json`,
-`category_taxonomy.txt`. For CPU reproduction, extract release v1.0 at the repository root and place the three
-v1.1 ZIPs, still compressed, in `full20/verified_exports/`. See [Released files](#released-files).
-While the repository is private, download the assets with an authorized GitHub account before running the script.
-The automatic download in stage 9 uses unauthenticated curl. Run the following command in Bash.
+The runner verifies the archives and extracts only F from the combined v1.0 ZIP and M from v1.2.
+It reads E20 from v1.1 directly. Do not download the B20 or D20 archives for this run.
+The scorer checks training, validation, test and catalog ID order, dimensions and vector norms.
+It recomputes every shortlist. It checks all 19,858 query IDs, ten distinct valid item IDs per query
+and the SHA-256 before installing the student file. A different previous CSV is backed up by hash.
+If a numerical difference causes a mismatch, check NumPy, BLAS and scikit-learn versions.
+Training again on different GPU hardware can change the exported vectors.
+
+### What the runner computes
+
+The fixed configuration in [reproduce110.py](full20/reproduce110.py) runs
+[eligible_grid.py](full20/eligible_grid.py) with `emb_M=0.3,E20=0.4,emb11_F=0.3`,
+`GAMMAS=1.0`, `SLOTS=2.8` and `FINAL_ONLY=1`. This yields `M30_E2040_F30_g100_s280.csv`
+in a temporary directory. Only the verified copy becomes `submissions/2022130213_final.csv`.
+
+Each query uses up to 50 words from each of five reviews. Each encoder scores the catalog by
+cosine and corrects for item popularity by inverted softmax over unlabelled test queries.
+The system compares review sets for 20,000 labelled products. Initial date proximity and overlap
+help retain 50 training items. Another 60 items enter by catalog score only.
+A histogram gradient booster learns from dates and helpful votes on split review sets from the
+18,000 training products, with four within-category negatives per positive.
+At γ = 1 its evidence replaces the initial date terms on the shortlist. A soft capacity penalty
+discourages repeated assignments. The 28th percentile of ten thresholds per query gives a common
+shift and a mean of 2.80 training items per list. This last step fits no parameters.
+
+### Training and report checks
+
+- E and F each ran four epochs on 18,000 labels with gradient-cache chunks of 12. F continues E.
+  E20 was independently trained for four epochs on 20,000 labels with chunks of 10.
+  Batch size was 64, review loss weight 1.0 and mining epochs 0 and 2, counted from zero.
+- [M](kaggle/run.py) uses the MS MARCO base, 18,000 training labels, 2,000 validation labels,
+  eight epochs, batch 64, chunk 32, review weight 1.0, mining epochs 0, 3 and 6 and evaluation
+  every two epochs. The best validation checkpoint was epoch 8.
+- [M0](kaggle/dense/run.py) uses the frozen checkpoint and ranks the 50,000 products by cosine
+  after casting exported float16 vectors to float32. It writes `dense_msmarco_minilm_l12.csv`.
+- The private Kaggle scripts expect a private `data304.zip` with the Python files from `src/`
+  alongside the course JSON and taxonomy files and the split generated by `src/split.py`.
+  Only the CPU scoring path above is needed to reproduce file 110. Training dependencies are in
+  `requirements.txt`.
+- For the report cases, run the commands below after the main script. R2 extracts E as well as F.
+  The diagnostics compare the 18k E and F models with equal weights. They use validation labels
+  for analysis and print counts and identifiers. File 110 remains unchanged.
+- Codex and Claude assisted with programming and report preparation. The prediction scripts make no
+  external LLM calls. The public leaderboard informed model and parameter selection.
 
 ```bash
-./run_pipeline.sh          # writes submissions/2022130213_final.csv (file 88, 0.87742)
+python full20/roberta_only.py R1 R2
+python analysis/case_study.py
+python analysis/case_overlap.py
 ```
-
-| Stage | Command run by `run_pipeline.sh` | Output |
-|---|---|---|
-| 1 | `src/split.py` | `data/train_split.json` (18,000), `data/val_split.json` (2,000) |
-| 2 | `src/biencoder_v7.py` (MiniLM) | `checkpoints/bi7_B` |
-| 3 | `src/biencoder_v7.py` (MPNet, 2 epochs) | `checkpoints/bi7_C` |
-| 4 | `src/biencoder_v7.py` (continue C) | `checkpoints/bi9_D` |
-| 5 | `src/biencoder_v7.py` (RoBERTa-large, 4 epochs) | `checkpoints/bi10_E` |
-| 6 | `src/biencoder_v7.py` (continue E) | `checkpoints/bi11_F` |
-| 7 | `src/export_embeddings.py` | `checkpoints/emb7_B`, `emb9_D`, `emb10_E`, `emb11_F` |
-| 8 | `analysis/make_sub_claim.py` (ensemble, inverted softmax, dated review memory, capacity penalty; CPU) | `submissions/reference_file69.csv` |
-| 9 | downloads `full20_B20/D20/E20.zip` from release v1.1 into `full20/verified_exports/` if missing; `full20/cache81.py` (B20 0.3, D20 0.3, E20 0.2, F 0.2, 75% learned date/vote evidence); `full20/tune85.py --targets 3.20` (per-query slot allocation, 3.20 memory slots; CPU) | `submissions/2022130213_final.csv`, SHA-256 checked |
-
-Stages 2–7 need a GPU (we used one NVIDIA L4, 24 GB: arm B 25 min, arm D 2.4 h, arm E 2.8 h, arm F 2.9 h). A stage is
-skipped when its output exists, so the script can be restarted and can start from the released
-files below. With the four `checkpoints/emb*` folders from release v1.0 and the three ZIPs of release v1.1,
-only stages 8 and 9 run (CPU, about 20-30 minutes). The full-data refits B20, D20 and E20 were trained on
-SageMaker with `full20/queue20.py` (`python full20/pack.py .` regenerates that notebook); stage 9 uses their
-released embeddings. Use `PYTHON=/path/to/python ./run_pipeline.sh` to select an interpreter.
-
-### Released files
-
-GPU training with mixed precision is not bit-for-bit deterministic, and arm C is the epoch-2
-checkpoint of a run that was cut short (the pipeline reproduces it with `--max-steps`). The
-the embeddings for file 69 are available in release v1.0:
-
-- Download: GitHub release **v1.0**, https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.0/release_embeddings.zip
-  (579 MB, md5 `bed2a59049866b04f894af1ecca533c2`). GitHub refuses files over 100 MB in commits, so the
-  embeddings are attached to the release instead.
-- `release_embeddings.zip`: `checkpoints/emb7_B/`, `emb9_D/`, `emb10_E/`, `emb11_F/` — exported embeddings (float16). Unzip in the repository root (it creates them under
-  `checkpoints/`); `./run_pipeline.sh` skips training and export. Stage 8 reproduces reference file 69
-  byte for byte (md5 `aaff267970347952591f42833d5e1fd7`).
-- `bi7_B/`, `bi7_C/`, `bi9_D/`, `bi10_E/`, `bi11_F/` — trained models (optional). Unpack into
-  `checkpoints/` to skip training and re-export the embeddings (stage 7).
-- Full-data files 77, 78, 81, 85 and final 88: GitHub release **v1.1**,
-  https://github.com/ERUTCEL/20262R0136DATA30400/releases/tag/v1.1 — `full20_B20.zip` (70 MB),
-  `full20_D20.zip` (139 MB) and `full20_E20.zip` (185 MB), the embeddings of B, D and E refit on all
-  20,000 products, with `SHA256SUMS_full20.txt`. Unzip v1.0 as above (for the original E and F).
-  - Files 77/78: put only the B20 and D20 ZIPs in `full20/verified_exports/`, then
-    `python analysis/full20_vote_sweep.py OUT 0.5 0.75` writes file 77 (md5 `49fd481d...`) and 78 (md5 `710c34ad...`).
-  - File 81 (0.86735): `python full20/make_full20_submission.py --compare-e20 --add /path/to/full20_E20.zip`
-    writes `full20/submissions/preview_B20_D20_E20_legacyF_votes75/2022130213_final.csv`
-    (SHA-256 `8d1f5b33b6c51dbd228e2af6382c95f0b7326016413544e29aec025a7551756e`).
-  - File 85 (0.87108), with the three ZIPs in `full20/verified_exports/`:
-    `python full20/competition81.py . full20/competition81.json`,
-    `python full20/cache81.py . full20/cache81.npz`, then
-    `python full20/build_gap81.py . full20/cache81.npz full20/submissions full20/competition81.json full20/gap81_summary.json`
-    writes `full20/submissions/preview_81_gap_fixed/2022130213_final.csv`
-    (SHA-256 `81065921a5017ce27d808ee8686e42496faf5d6faaee4e14b1f6a103334a40c2`).
-  - To reproduce the selected file 88 (0.87742), reuse the cache and coefficients from file 85.
-    Run `python full20/tune85.py . full20/slots85.json --cache full20/cache81.npz --targets 3.50 3.20 3.80 2.60 2.80`.
-    The output for file 88 is `full20/submissions/preview_85_slots320/2022130213_final.csv`
-    (SHA-256 `48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af`).
 
 ## Pretrained models
 
-The published model cards below do not list Amazon product data among the fine-tuning datasets.
+The project permits general language modelling such as MLM on Amazon text. It excludes checkpoints
+trained for downstream tasks such as retrieval or QA on Amazon data, even in a mixture.
+The two affected training configurations include `amazon-qa-train-pairs.jsonl.gz` with weight 247.
+The training scripts use sampling weights. The checkpoint revision and objective matter for this decision.
 
-| Model | Use | Training data |
+| Exact checkpoint | Evidence | Scope |
 |---|---|---|
-| [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | arm B, dense baseline | 1B sentence pairs listed on the card |
-| [`sentence-transformers/all-mpnet-base-v2`](https://huggingface.co/sentence-transformers/all-mpnet-base-v2) | arms C / D | same collection |
-| [`sentence-transformers/all-roberta-large-v1`](https://huggingface.co/sentence-transformers/all-roberta-large-v1) | arms E / F | same collection |
-| [`cross-encoder/ms-marco-MiniLM-L-6-v2`](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) | learning-to-rank baseline only | MS MARCO |
-| [`cross-encoder/ms-marco-electra-base`](https://huggingface.co/cross-encoder/ms-marco-electra-base) | reranker experiment (`src/rerank_ce.py`), not in the final model | MS MARCO |
-| [`cross-encoder/ms-marco-MiniLM-L-12-v2`](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-12-v2) | reranker comparison (`sagemaker/improve_v6.ipynb`), not in the final model | MS MARCO |
+| `sentence-transformers/all-MiniLM-L6-v2` | [data_config.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/train_script.py) | † Excluded. Dense baseline 2, candidates for 4, B and B20 |
+| `sentence-transformers/all-mpnet-base-v2` | [data_config.json](https://huggingface.co/sentence-transformers/all-mpnet-base-v2/blob/e8c3b32edf5434bc2275fc9bab85f82640a19130/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-mpnet-base-v2/blob/e8c3b32edf5434bc2275fc9bab85f82640a19130/train_script.py) | † Excluded. C, D and D20 |
+| `sentence-transformers/all-roberta-large-v1` | [data_config.json](https://huggingface.co/sentence-transformers/all-roberta-large-v1/blob/cf74d8acd4f198de950bf004b262e6accfed5d2c/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-roberta-large-v1/blob/cf74d8acd4f198de950bf004b262e6accfed5d2c/train_script.py) | No Amazon source listed in the configuration. E, F and E20 |
+| sentence-transformers/[msmarco-MiniLM-L12-cos-v5](https://huggingface.co/sentence-transformers/msmarco-MiniLM-L12-cos-v5/blob/09660d808c6038205655b469ac62c39fe7288ed4/README.md) | The card documents MS MARCO training. The [configuration](https://huggingface.co/sentence-transformers/msmarco-MiniLM-L12-cos-v5/blob/09660d808c6038205655b469ac62c39fe7288ed4/config.json) points to the MS MARCO v3 encoder. | M0 frozen baseline and final arm M |
+| [cross-encoder/ms-marco-MiniLM-L-6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) | MS MARCO | File 3 uses BM25 candidates |
+| [cross-encoder/ms-marco-MiniLM-L-12-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-12-v2) | MS MARCO | Historical reranker comparison |
+| [cross-encoder/ms-marco-electra-base](https://huggingface.co/cross-encoder/ms-marco-electra-base) | MS MARCO | Historical reranker comparison |
 
-The prediction pipeline uses the course files and pretrained checkpoints. It makes no external LLM API
-calls. We used Codex and Claude for coding and report preparation. Unlabelled test reviews contribute
-to retrieval, normalisation across queries, date and helpful-vote features, and competition between
-queries. We also tried self-training on predicted matches. File 88 excludes that experimental encoder.
+† Retained for the experiment record only. This also excludes predictions from any intermediate candidate
+generator or proxy trained with the affected encoders. We set aside file 2 and files 4–89, including
+the 0.87742 version of `2022130213_final.csv` (file 88). File 1 and file 3 remain valid baselines.
+The former per-query model in `competition81.json` was fitted on a B/D proxy. Its weights and cache
+are outside the scoring path. Only the deterministic `match_share` function is imported from that module.
 
-## Checking the report
+The authors document training for [MS MARCO v3](https://github.com/UKPLab/sentence-transformers/blob/v2.2.2/docs/pretrained-models/msmarco-v3.md)
+and describe the cosine models in [MS MARCO v5](https://github.com/UKPLab/sentence-transformers/blob/v2.2.2/docs/pretrained-models/msmarco-v5.md)
+as v3 with an added normalisation layer. The v3 entry and the v5 card identify MS MARCO passage retrieval.
+The v5 card does not name an initial language-model revision. We rely on the documented downstream
+training and make no claim of individual TA approval. The [RoBERTa card](https://huggingface.co/sentence-transformers/all-roberta-large-v1)
+points to a weighted mixture. Its 123 configuration entries have no Amazon-named dataset.
 
-The final allocation model considers 50 products with training reviews and 60 other products per query.
-Its training labels come from the split-review proxy. The final fit used 1,876 queries with the correct
-product in the shortlist. The five-fold evaluation counted all 2,000 queries, including 124 misses
-outside the shortlist. At a target mean of 3.20 slots, 1,486 queries were correct (0.7430).
-This diagnostic uses the original 18k models. It does not estimate the private leaderboard score.
+## Selected results · 2026-12-18 KST
 
-For the Section 7 cases, run `python analysis/case_overlap.py` after creating the validation split.
-Run `python analysis/case_study.py` with the v1.0 embeddings to check the ranks. Both scripts report
-identifiers and statistics without printing review text. The title-overlap calculation uses validation
-labels only for analysis and is separate from prediction.
+| Run | Method | Validation | Public Recall@10 |
+|---|---|---:|---:|
+| 1 | BM25 | 0.1825 | 0.1981 |
+| 3 | BM25 top 50 + MS MARCO cross-encoder | 0.2895 | 0.3229 |
+| 93 | M0, frozen MS MARCO MiniLM-L12 cosine, Kaggle 60053657 | 0.3180 | 0.33789 |
+| E | Cosine / inverted softmax | 0.7070 / 0.7090 | — |
+| F | Cosine / inverted softmax | 0.7035 / 0.7065 | — |
+| E+F | Equal weights, cosine / inverted softmax | 0.7030 / 0.7080 | — |
+| 90 | `90_roberta_E20F_v75_s320.csv` · E20/F 0.5/0.5, 75%, 3.20 | — | 0.85426 |
+| 91 | `91_roberta_E20F_v75.csv` · same, no offset | — | 0.85164 |
+| 92 | `92_roberta_E20EF_v75_s320.csv` · E20/E/F 0.4/0.2/0.4, 75%, 3.20 | — | 0.85406 |
+| M | 18k MS MARCO MiniLM + IS | 0.6130 | — |
+| M + E | 0.3 / 0.7, IS | 0.7290 | — |
+| M + E + F | 0.3 / 0.4 / 0.3, IS | 0.7255 | — |
+| 94 | M 0.3 / E20 0.2 / F 0.5, γ 0.50, free, 3.99 slots | — | 0.85436 |
+| 95 | M 0.3 / E20 0.2 / F 0.5, γ 0.50, 3.20 slots | — | 0.85899 |
+| 96 | M 0.3 / E20 0.2 / F 0.5, γ 0.75, free, 4.16 slots | — | 0.85497 |
+| 97 | M 0.3 / E20 0.2 / F 0.5, γ 0.75, 3.20 slots | — | 0.86312 |
+| 98 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, free, 4.44 slots | — | 0.85124 |
+| 99 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.20 slots | — | 0.86393 |
+| 100 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 2.60 slots | — | 0.86735 |
+| 101 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 2.80 slots | — | 0.86695 |
+| 102 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.00 slots | — | 0.86614 |
+| 103 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.40 slots | — | 0.86242 |
+| 104 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.60 slots | — | 0.86081 |
+| 105 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.80 slots | — | 0.85869 |
+| 106 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 4.00 slots | — | 0.85658 |
+| 107 | M 0.3 / E20 0.2 / F 0.5, γ 0.75, 2.80 slots | — | 0.86504 |
+| 108 | M 0.3 / E20 0.2 / F 0.5, γ 0.75, 3.00 slots | — | 0.86423 |
+| 109 | M 0.3 / E20 0.4 / F 0.3, γ 1.00, 2.60 slots | — | 0.86745 |
+| 110 | M 0.3 / E20 0.4 / F 0.3, γ 1.00, 2.80 slots | — | 0.86806 |
+| 111 | M 0.3 / E20 0.4 / F 0.3, γ 1.00, 3.00 slots | — | 0.86755 |
+| 112 | M 1.0, γ 0.75, 3.20 slots | — | 0.78316 |
+| 113 | E20 1.0, γ 0.75, 3.20 slots | — | 0.84953 |
+| 114 | F 1.0, γ 0.75, 3.20 slots | — | 0.84540 |
+| **Final** | **File 110 predictions as `2022130213_final.csv`** | — | **0.86806** |
 
-## Reproducibility
+The final row identifies the same predictions as file 110. The [file 94–114 manifest](full20/submissions_94_114.json) records each delivered hash and score. E20 includes the 2,000 validation products.
+Scores are public leaderboard measurements. A private score is unavailable.
 
-Seeds are fixed to 42 for Python `random`, NumPy and PyTorch (including CUDA) by
-`src/config.py::set_seed()`, called at the start of every training and export script; the
-train/val split, review augmentation and batch order use the same seed.
+| Output | SHA-256 |
+|---|---|
+| 90 | `2b736bac57ec81cf33c38661b3a5503861f5bcef084de489c89e57ed916ec818` |
+| 91 | `9be67632ea4953046eb52d88a7d14c51c9455d514dd8296dedf7e6d08fc2fc3a` |
+| 92 | `c18245b23eeb60c2fd9aaf77b4de5bf1a5136bd24d4b3182c981467ba973b68b` |
+| M0 | `be16173a50cb2aabe8955b55540c778ea556b7a86b784d34743efc5da5469f56` |
+| 110 | `c4635db990b1d25c03552e6162b9fa52c33b02693166462a2f47547aaac29a4a` |
 
-## Baselines and other experiments
+## Historical results †
 
-The scripts of the earlier stages are kept for the comparisons in the report:
-`src/bm25_baseline.py` (BM25), `src/dense_retrieval.py` (zero-shot dense),
-`src/ltr_finetune.py` + `src/predict.py` (cross-encoder learning to rank),
-`src/biencoder_finetune.py`, `src/rerank_fuse.py`, `src/fuse.py`, `src/memory.py` (v4 pipeline),
-and the analyses in `analysis/`. Notebooks under `sagemaker/` and `colab/` are the drivers that
-ran these scripts on the course GPU instance. Commands and scores are in `RESULTS.md`.
+All rows below use excluded checkpoints or their predictions.
+
+| Method | Validation | Public |
+|---|---:|---:|
+| † Dense retrieval, `all-MiniLM-L6-v2` zero-shot | 0.3440 | 0.3569 |
+| † Dense top-30 + fine-tuned cross-encoder (learning to rank) | 0.3770 | 0.3951 |
+| † Fine-tuned bi-encoder top-100 + cross-encoder, rank fusion | 0.6355 | 0.65132 |
+| † Arm B + inverted softmax | 0.6470 | 0.66905 |
+| † Arm B + inverted softmax + review memory | – | 0.71396 |
+| † Arm C + inverted softmax + review memory | – | 0.74509 |
+| † Ensemble B + C, inverted softmax + review memory | 0.7145 | 0.77127 |
+| † Ensemble B + D, inverted softmax + review memory | 0.7320 | 0.78688 |
+| † Ensemble B + D + E, inverted softmax + review memory | 0.7520 | 0.80179 |
+| † Ensemble B + D + E + F, inverted softmax + review memory | 0.7535 | 0.80471 |
+| † + review-date proximity in the memory | – | 0.83794 |
+| † + review-date range overlap | – | 0.84520 |
+| † + capacity penalty on train products (file 69) | – | 0.84640 |
+| † Refit B and D on 20,000 products with the same scoring rule (file 76) | – | 0.84590 |
+| † + 50% date and helpful-vote blend (file 77) | – | 0.86514 |
+| † + 75% date and helpful-vote blend (file 78) | – | 0.86554 |
+| † 100% date and helpful-vote blend (file 79) | – | 0.86383 |
+| † + E refit on 20,000 products (E20), 75% blend (file 81) | – | 0.86735 |
+| † Query-specific allocation, mean of 3.98 training products (file 85) | – | 0.87108 |
+| † Mean of 3.50 training products (file 87) | – | 0.87571 |
+| † Mean of 3.20 training products (file 88, excluded) | – | 0.87742 |
+| † Mean of 2.60 training products (file 89) | – | 0.87712 |

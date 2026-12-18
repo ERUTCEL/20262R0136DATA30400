@@ -1,3 +1,9 @@
+# File 110 · current result 0.86806
+
+Use the [current README](README.md) for reproduction and checkpoint eligibility.
+The material below is historical. B, C, D, B20, D20, their candidate lists and their
+fitted proxy coefficients are excluded from file 110. Do not run the old commands for submission.
+
 # 코드 정리 (기말고사 대비)
 
 DATA304 기말 프로젝트: 리뷰 5개로 이루어진 쿼리마다, 카탈로그 상품 50,000개 중 정답일 가능성이 높은 10개를 고르는 문제. 평가 지표는 **Recall@10**(정답이 상위 10개 안에 있으면 1).

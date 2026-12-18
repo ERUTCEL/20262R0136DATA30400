@@ -1,6 +1,111 @@
 # Results Log
 
-## Handoff (read this first in a new session)
+## Selected results · 2026-12-18 KST
+
+| Run | Method | Validation | Public Recall@10 |
+|---|---|---:|---:|
+| 1 | BM25 | 0.1825 | 0.1981 |
+| 3 | BM25 top 50 + MS MARCO cross-encoder | 0.2895 | 0.3229 |
+| 93 | M0, frozen MS MARCO MiniLM-L12 cosine, Kaggle 60053657 | 0.3180 | 0.33789 |
+| E | Cosine / inverted softmax | 0.7070 / 0.7090 | — |
+| F | Cosine / inverted softmax | 0.7035 / 0.7065 | — |
+| E+F | Equal weights, cosine / inverted softmax | 0.7030 / 0.7080 | — |
+| 90 | `90_roberta_E20F_v75_s320.csv` · E20/F 0.5/0.5, 75%, 3.20 | — | 0.85426 |
+| 91 | `91_roberta_E20F_v75.csv` · same, no offset | — | 0.85164 |
+| 92 | `92_roberta_E20EF_v75_s320.csv` · E20/E/F 0.4/0.2/0.4, 75%, 3.20 | — | 0.85406 |
+| M | 18k MS MARCO MiniLM + IS | 0.6130 | — |
+| M + E | 0.3 / 0.7, IS | 0.7290 | — |
+| M + E + F | 0.3 / 0.4 / 0.3, IS | 0.7255 | — |
+| 94 | M 0.3 / E20 0.2 / F 0.5, γ 0.50, free, 3.99 slots | — | 0.85436 |
+| 95 | M 0.3 / E20 0.2 / F 0.5, γ 0.50, 3.20 slots | — | 0.85899 |
+| 96 | M 0.3 / E20 0.2 / F 0.5, γ 0.75, free, 4.16 slots | — | 0.85497 |
+| 97 | M 0.3 / E20 0.2 / F 0.5, γ 0.75, 3.20 slots | — | 0.86312 |
+| 98 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, free, 4.44 slots | — | 0.85124 |
+| 99 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.20 slots | — | 0.86393 |
+| 100 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 2.60 slots | — | 0.86735 |
+| 101 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 2.80 slots | — | 0.86695 |
+| 102 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.00 slots | — | 0.86614 |
+| 103 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.40 slots | — | 0.86242 |
+| 104 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.60 slots | — | 0.86081 |
+| 105 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 3.80 slots | — | 0.85869 |
+| 106 | M 0.3 / E20 0.2 / F 0.5, γ 1.00, 4.00 slots | — | 0.85658 |
+| 107 | M 0.3 / E20 0.2 / F 0.5, γ 0.75, 2.80 slots | — | 0.86504 |
+| 108 | M 0.3 / E20 0.2 / F 0.5, γ 0.75, 3.00 slots | — | 0.86423 |
+| 109 | M 0.3 / E20 0.4 / F 0.3, γ 1.00, 2.60 slots | — | 0.86745 |
+| 110 | M 0.3 / E20 0.4 / F 0.3, γ 1.00, 2.80 slots | — | 0.86806 |
+| 111 | M 0.3 / E20 0.4 / F 0.3, γ 1.00, 3.00 slots | — | 0.86755 |
+| 112 | M 1.0, γ 0.75, 3.20 slots | — | 0.78316 |
+| 113 | E20 1.0, γ 0.75, 3.20 slots | — | 0.84953 |
+| 114 | F 1.0, γ 0.75, 3.20 slots | — | 0.84540 |
+| **Final** | **File 110 predictions as `2022130213_final.csv`** | — | **0.86806** |
+
+The final row identifies the same predictions as file 110. The [file 94–114 manifest](full20/submissions_94_114.json) records each delivered hash and score. E20 includes the 2,000 validation products.
+Scores are public leaderboard measurements. A private score is unavailable.
+
+| Output | SHA-256 |
+|---|---|
+| 90 | `2b736bac57ec81cf33c38661b3a5503861f5bcef084de489c89e57ed916ec818` |
+| 91 | `9be67632ea4953046eb52d88a7d14c51c9455d514dd8296dedf7e6d08fc2fc3a` |
+| 92 | `c18245b23eeb60c2fd9aaf77b4de5bf1a5136bd24d4b3182c981467ba973b68b` |
+| M0 | `be16173a50cb2aabe8955b55540c778ea556b7a86b784d34743efc5da5469f56` |
+| 110 | `c4635db990b1d25c03552e6162b9fa52c33b02693166462a2f47547aaac29a4a` |
+
+## Pretrained models
+
+The project permits general language modelling such as MLM on Amazon text. It excludes checkpoints
+trained for downstream tasks such as retrieval or QA on Amazon data, even in a mixture.
+The two affected training configurations include `amazon-qa-train-pairs.jsonl.gz` with weight 247.
+The training scripts use sampling weights. The checkpoint revision and objective matter for this decision.
+
+| Exact checkpoint | Evidence | Scope |
+|---|---|---|
+| `sentence-transformers/all-MiniLM-L6-v2` | [data_config.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/train_script.py) | † Excluded. Dense baseline 2, candidates for 4, B and B20 |
+| `sentence-transformers/all-mpnet-base-v2` | [data_config.json](https://huggingface.co/sentence-transformers/all-mpnet-base-v2/blob/e8c3b32edf5434bc2275fc9bab85f82640a19130/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-mpnet-base-v2/blob/e8c3b32edf5434bc2275fc9bab85f82640a19130/train_script.py) | † Excluded. C, D and D20 |
+| `sentence-transformers/all-roberta-large-v1` | [data_config.json](https://huggingface.co/sentence-transformers/all-roberta-large-v1/blob/cf74d8acd4f198de950bf004b262e6accfed5d2c/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-roberta-large-v1/blob/cf74d8acd4f198de950bf004b262e6accfed5d2c/train_script.py) | No Amazon source listed in the configuration. E, F and E20 |
+| sentence-transformers/[msmarco-MiniLM-L12-cos-v5](https://huggingface.co/sentence-transformers/msmarco-MiniLM-L12-cos-v5/blob/09660d808c6038205655b469ac62c39fe7288ed4/README.md) | The card documents MS MARCO training. The [configuration](https://huggingface.co/sentence-transformers/msmarco-MiniLM-L12-cos-v5/blob/09660d808c6038205655b469ac62c39fe7288ed4/config.json) points to the MS MARCO v3 encoder. | M0 frozen baseline and final arm M |
+| [cross-encoder/ms-marco-MiniLM-L-6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) | MS MARCO | File 3 uses BM25 candidates |
+| [cross-encoder/ms-marco-MiniLM-L-12-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-12-v2) | MS MARCO | Historical reranker comparison |
+| [cross-encoder/ms-marco-electra-base](https://huggingface.co/cross-encoder/ms-marco-electra-base) | MS MARCO | Historical reranker comparison |
+
+† Retained for the experiment record only. This also excludes predictions from any intermediate candidate
+generator or proxy trained with the affected encoders. We set aside file 2 and files 4–89, including
+the 0.87742 version of `2022130213_final.csv` (file 88). File 1 and file 3 remain valid baselines.
+The former per-query model in `competition81.json` was fitted on a B/D proxy. Its weights and cache
+are outside the scoring path. Only the deterministic `match_share` function is imported from that module.
+
+The authors document training for [MS MARCO v3](https://github.com/UKPLab/sentence-transformers/blob/v2.2.2/docs/pretrained-models/msmarco-v3.md)
+and describe the cosine models in [MS MARCO v5](https://github.com/UKPLab/sentence-transformers/blob/v2.2.2/docs/pretrained-models/msmarco-v5.md)
+as v3 with an added normalisation layer. The v3 entry and the v5 card identify MS MARCO passage retrieval.
+The v5 card does not name an initial language-model revision. We rely on the documented downstream
+training and make no claim of individual TA approval. The [RoBERTa card](https://huggingface.co/sentence-transformers/all-roberta-large-v1)
+points to a weighted mixture. Its 123 configuration entries have no Amazon-named dataset.
+
+## File 110 review · 2026-12-18 KST
+
+M ran for 93 minutes on a T4 plus about four minutes for export. After an initial out-of-memory
+error at chunk 0, the run used chunk 32. At epochs 2, 4, 6 and 8, validation Recall@10 before
+inverted softmax measured 0.5485, 0.5860, 0.5975 and 0.5985. E20 trained on all labels.
+The 18k M/E/F mixture at 0.3/0.4/0.3 reached 0.7255 with IS. Substituting E20 removes that
+held-out interpretation. The M/E pair at 0.3/0.7 reached 0.7290.
+
+Files 95, 97 and 99 fix weights and a mean of 3.20. Their scores are 0.85899, 0.86312 and 0.86393.
+Files 98 and 101 isolate the 2.80 offset at γ = 1.0, a gain of 0.01571. Files 101 and 110 shift
+0.20 weight from F to E20, a gain of 0.00111. The difference of 0.01380 between 90 and 110
+reflects multiple changes. Repeated tuning on public scores may bias the reported result.
+
+E+F on the 2,000 validation queries achieved 0.7080 with IS and no memory. TR00577, TR03207,
+TR04729, TR11302 and TR00413 ranked 1, 1, 10, 7 and 373. These ranks exclude E20.
+The earlier proxy, date and Sinkhorn analyses involving B or D are historical only.
+
+The [file 94–114 manifest](full20/submissions_94_114.json) records filenames, weights, realised counts, public scores and SHA-256 values.
+
+The earlier training and submission records below are retained for disclosure.
+Any earlier best, final or reproduction instruction refers to its dated experiment.
+Use the root README for the current procedure.
+
+## Historical records through file 89 †
+
+## Historical handoff †
 
 Report material (method history, reasons, failures, tables) is in
 `REPORT_NOTES.md` -- keep appending to it as experiments finish.
@@ -98,16 +203,16 @@ reliable). Val = `data/val_split.json`, 2,000 instances held out of
 | # | Method | val | Kaggle | File (`submissions/kaggle/`) |
 |---|---|---|---|---|
 | 1 | BM25 (`bm25s`, 5 reviews concatenated) | 0.1825 | 0.1981 | `1_bm25.csv` |
-| 2 | Dense retrieval (`all-MiniLM-L6-v2`, off the shelf) | 0.3440 | 0.3569 | `2_dense.csv` |
+| 2 † | Dense retrieval (`all-MiniLM-L6-v2`, off the shelf) | 0.3440 | 0.3569 | `2_dense.csv` |
 | 3 | BM25 top-50 + LTR cross-encoder (pointwise BCE) | 0.2895 | 0.3229 | `3_bm25_ltr.csv` |
-| 4 | Dense top-30 + LTR cross-encoder (pointwise BCE) | 0.3770 | 0.3951 | `4_dense_ltr.csv` |
-| 5 | v2 reranker only (**with train-product exclusion**) | 0.6895 | 0.3388 | `5_v2_reranker_only.csv` |
-| 6 | v2 reranker + rank fusion (**with exclusion**) | 0.7215 | 0.3539 | `6_v2_fused.csv` |
-| 7 | Fine-tuned bi-encoder, no exclusion | 0.5730 | 0.5776 | `7_ft_dense_no_excl.csv` = `submissions/2022130213_final.csv` |
-| 8 | Fine-tuned bi-encoder, with exclusion | 0.6545 | 0.3184 | `8_ft_dense_excl.csv` |
-| 9 | FT dense top-100 + v2 reranker, rank fusion, no exclusion (v4) | 0.6355 | 0.65132 | `9_v4_dense_rerank_fused.csv` |
-| 10 | v7 arm B bi-encoder + inverted softmax (dense only) | 0.647 | 0.66905 | `10_v7B_dense_is.csv` |
-| 11 | **v7 arm B + inverted softmax + train-review memory (dense only)** | n/a (memory not measurable on val) | **0.68234** | `11_v7B_dense_is_mem.csv` = `submissions/2022130213_final.csv` |
+| 4 † | Dense top-30 + LTR cross-encoder (pointwise BCE) | 0.3770 | 0.3951 | `4_dense_ltr.csv` |
+| 5 † | v2 reranker only (**with train-product exclusion**) | 0.6895 | 0.3388 | `5_v2_reranker_only.csv` |
+| 6 † | v2 reranker + rank fusion (**with exclusion**) | 0.7215 | 0.3539 | `6_v2_fused.csv` |
+| 7 † | Fine-tuned bi-encoder, no exclusion | 0.5730 | 0.5776 | `7_ft_dense_no_excl.csv` = `submissions/2022130213_final.csv` |
+| 8 † | Fine-tuned bi-encoder, with exclusion | 0.6545 | 0.3184 | `8_ft_dense_excl.csv` |
+| 9 † | FT dense top-100 + v2 reranker, rank fusion, no exclusion (v4) | 0.6355 | 0.65132 | `9_v4_dense_rerank_fused.csv` |
+| 10 † | v7 arm B bi-encoder + inverted softmax (dense only) | 0.647 | 0.66905 | `10_v7B_dense_is.csv` |
+| 11 † | **v7 arm B + inverted softmax + train-review memory (dense only)** | n/a (memory not measurable on val) | **0.68234** | `11_v7B_dense_is_mem.csv` = `submissions/2022130213_final.csv` |
 
 Without the exclusion, val tracks Kaggle closely (Kaggle is 0.005-0.03
 higher for every method), so val is a trustworthy proxy -- except for
@@ -147,8 +252,8 @@ the bottleneck.
 
 | Depth | Dense only | Reranker only | Fused w=1.0 | Rescue (CE only) | Loss (CE only) |
 |---|---|---|---|---|---|
-| 30 | 0.5730 | 0.6070 | 0.6240 | 212/327 (65%) | 144/1146 (13%) |
-| 50 | 0.5730 | 0.6045 | 0.6275 | 242/472 (51%) | 179/1146 (16%) |
+| 30 † | 0.5730 | 0.6070 | 0.6240 | 212/327 (65%) | 144/1146 (13%) |
+| 50 † | 0.5730 | 0.6045 | 0.6275 | 242/472 (51%) | 179/1146 (16%) |
 | 100 | 0.5730 | 0.5890 | 0.6345 | 255/645 (40%) | 223/1146 (19%) |
 | 200 | 0.5730 | 0.5720 | 0.6350 | 244/740 (33%) | 246/1146 (21%) |
 
@@ -163,7 +268,7 @@ fine-tuned-dense top-200 candidates.
 
 Checked model cards: `all-MiniLM-L6-v2` and `all-mpnet-base-v2` (same 32
 training sets, none Amazon), `cross-encoder/ms-marco-MiniLM-L-6-v2` and
-`-L-12-v2` (MS MARCO only). No Amazon product data.
+`-L-12-v2` (MS MARCO only). See the checkpoint-specific assessment above.
 
 ## Known infra issues
 
@@ -358,7 +463,7 @@ splits of the train products, CachedMultipleNegativesRankingLoss, 2 epochs (59 m
 similarity of file 69 (`RMIX`, `analysis/make_sub_claim.py`): 73 (50%, tau 0.34) 0.84560, 72 (50%, 0.28)
 0.83986, 75 (100%, 0.38) 0.83533, 74 (100%, 0.30) 0.81387 -- below 0.84640. Not used.
 
-## Final submission (locked 2026-12-14)
+## Historical submission † (2026-12-14)
 
 File 69 = `submissions/2022130213_final.csv`, **Kaggle public 0.84640**, md5
 `aaff267970347952591f42833d5e1fd7`. Reproduced byte for byte by `./run_pipeline.sh` from a fresh clone with
@@ -383,7 +488,7 @@ scorer in the Codex work folder, and the 50% output matches file 77 byte for byt
 
 | File | Date/vote bonus weight | Kaggle public |
 |---|---:|---:|
-| 77 | 0.50 | 0.86514 |
+| 77 † | 0.50 | 0.86514 |
 | **78_full20_votes75** (md5 710c34ad) | **0.75** | **0.86554** (new best, = `submissions/2022130213_final.csv`) |
 | 79_full20_votes100 (md5 d5abf87b) | 1.00 | 0.86383 |
 
@@ -472,7 +577,7 @@ are not updated yet.
 2.60 slots is 0.03pp below 3.20 (file 88): the curve has flattened between 2.6 and 3.2. File 88 (0.87742) stays the
 local final file.
 
-### Final submission (2026-12-18)
+### Superseded submission † (2026-12-18)
 
 - File 88 (SHA-256 `48de4a36fa00c315147982f9e0f11c57977792ddb57e91b549305385983c77af`) was resubmitted under the
   required name `2022130213_final.csv` (12-18 09:2x KST): public 0.87742. Kaggle team name `korea-dt-08` checked.
