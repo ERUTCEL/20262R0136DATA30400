@@ -20,8 +20,8 @@
 
 \begin{abstract}
 For each set of five reviews we retrieve ten items from a catalog of 50,000.
-We combine a MiniLM retriever trained on MS MARCO and three RoBERTa retrievers, each
-adapted to the course data. For products with labelled reviews we also compare review text,
+We combine an MS MARCO MiniLM retriever and three RoBERTa retrievers, all fine-tuned
+on the course data. For products with labelled reviews we also compare review text,
 dates and helpful votes. A shared offset sets the mean number of training products per list
 to 2.80. Our selected run reaches public Recall@10 of \textbf{0.87350}, compared with
 0.1981 for BM25, 0.33789 for frozen dense retrieval and 0.3229 for reranked BM25.
@@ -87,15 +87,14 @@ and \href{https://huggingface.co/sentence-transformers/all-mpnet-base-v2/blob/e8
 give the Amazon QA file a sampling weight of 247. We excluded both retrievers,
 their candidates, their refits and the linear model fitted to their scores.
 The \href{https://huggingface.co/sentence-transformers/all-roberta-large-v1/blob/cf74d8acd4f198de950bf004b262e6accfed5d2c/data_config.json}{configuration for \texttt{all-roberta-large-v1}}
-lists 123 sources and contains no entry named Amazon.
+lists 123 sources. None explicitly identifies Amazon as a data source.
 
 \textbf{Ensemble.} M uses the \href{https://huggingface.co/sentence-transformers/msmarco-MiniLM-L12-cos-v5/blob/09660d808c6038205655b469ac62c39fe7288ed4/README.md}{\texttt{msmarco-MiniLM-L12-cos-v5} checkpoint}.
-Its card documents retrieval training on 500,000 MS MARCO pairs. The
-\href{https://github.com/UKPLab/sentence-transformers/blob/v2.2.2/docs/pretrained-models/msmarco-v5.md}{version history}
-identifies the cosine model as a v3 encoder with output normalisation. The card does
-not specify the original language model revision.
-E20 starts from RoBERTa-large sentence embeddings and uses all labels. F continues E, a separate
-RoBERTa run on 18,000 products.
+The model card documents retrieval training on 500,000 MS MARCO pairs. It does not
+specify the original language model revision. Our assessment rests on the documented
+retrieval training. We do not claim individual approval for this checkpoint.
+E20 starts from \texttt{all-roberta-large-v1} and uses all 20,000 labels. E starts from
+the same checkpoint on 18,000 products. F continues training from E.
 
 RB starts from \href{https://huggingface.co/FacebookAI/roberta-base/blob/e2da8e2f811d1448a5b465c236feacd80ffbac7b/README.md}{\texttt{FacebookAI/roberta-base}}.
 The model card documents masked language modelling on BookCorpus, English Wikipedia,
@@ -116,7 +115,7 @@ to discount these products. With unit embeddings the corrected score is
 \[
  A_m(q,i)=\cos_m(q,p_i)-0.025\log\sum_{u\in Q}\exp(20\cos_m(u,p_i)).
 \]
-Distinct training targets motivate this preference. The test set has no guaranteed uniqueness.
+The distinct training targets motivate this correction. The test set has no guaranteed uniqueness.
 
 \textbf{Review memory.} Let $A$ be the weighted mean of $A_m$ and $R$ the weighted mean
 cosine between $q$ and a product's five labelled reviews. For products outside the training
@@ -149,8 +148,8 @@ This soft penalty allows the same product to answer several queries.
 
 \textbf{A shared offset.} Let $a_k$ and $b_k$ be the $k$th highest adjusted training score and
 outside score for a given query. The $k$th training item enters the top ten when a common shift
-crosses $b_{11-k}-a_k$. We pool these ten thresholds per query and add their 28th percentile
-to all training scores. This gives about 2.80 training products per list on average while letting
+crosses $b_{11-k}-a_k$. We pool all ten thresholds from each of the 19,858 queries. We add the
+28th percentile of this single pool to every training score. This gives about 2.80 training products per list on average while letting
 the count vary by query. The shift preserves order within each group and requires no fitted
 coefficients. We chose the target mean using earlier public results.
 
@@ -188,9 +187,8 @@ We exported the best checkpoint at epoch 8. The T4 run took 93 minutes plus four
 
 \textbf{RoBERTa-base.} RB uses the same 18,000 products, batch size, chunk size and mining
 schedule as M. The eight-epoch T4 run took about 245 minutes. At epochs 2, 4, 6 and 8 the
-uncorrected validation scores were 0.5910, 0.6305, 0.6450 and 0.6435. The export therefore
-uses epoch 6. The two encoders reached their best scores at different epochs, so the number
-of completed epochs alone does not identify the weights used for inference.
+uncorrected validation scores were 0.5910, 0.6305, 0.6450 and 0.6435. We exported the
+checkpoint from epoch 6, which had the highest validation recall.
 
 \textbf{Historical runs.} B used MiniLM-L6 for eight epochs. C used MPNet for two epochs and
 D continued for six. B20 and D20 used all 20,000 labels for eight epochs each. We retain
@@ -200,7 +198,7 @@ their scores as an audit trail and exclude all five runs from the selected syste
 \begin{table}[htbp]
 \caption{Recall@10 on the validation split and public leaderboard. IS denotes inverted
 softmax and free denotes no offset. Counts are means per top ten. A dash indicates an
-unavailable score. The E20 and M20 refits include the validation labels.}
+unavailable score. Public scores retain their recorded precision. E20 and M20 include the validation labels.}
 \label{tab:results}
 \centering
 \small
@@ -209,7 +207,7 @@ unavailable score. The E20 and M20 refits include the validation labels.}
 File & Method & Validation & Public \\
 \midrule
 1 & BM25 on product metadata & 0.1825 & 0.1981 \\
-3 & BM25 top 50 + MS MARCO cross-encoder & 0.2895 & 0.3229 \\
+3 & BM25 top 50 + cross-encoder LTR (pointwise BCE) & 0.2895 & 0.3229 \\
 93 & M0, MS MARCO MiniLM-L12, frozen cosine & 0.3180 & 0.33789 \\
 \midrule
 E & RoBERTa, cosine / IS & 0.7070 / 0.7090 & -- \\
@@ -247,9 +245,10 @@ M+E+F+RB & 0.1 / 0.2 / 0.3 / 0.4, IS & 0.7415 & -- \\
 \end{table}
 
 Table~\ref{tab:results} compares the retrievers and ranking choices. Table~\ref{tab:excluded} lists earlier results that depend on excluded checkpoints.\par
-\textbf{(1) Baselines.} Reranking 50 BM25 candidates with
+\textbf{(1) Baselines.} We fine-tuned
 \href{https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2}{\texttt{cross-encoder/ms-marco-MiniLM-L-6-v2}}
-and pointwise binary cross-entropy improves public Recall@10 by 0.1248. The initial candidate
+for learning to rank (LTR) with pointwise binary cross-entropy (BCE). Reranking the top
+50 BM25 candidates improved public Recall@10 by about 0.1248. The initial candidate
 list limits its reach. M0 compares all 50,000 products by cosine without course fine-tuning.
 
 \textbf{(2) Validation.} Inverted softmax raises the E+F score from 0.7030 to 0.7080.
@@ -292,7 +291,8 @@ shift reduces this risk but also removes some training products that could be co
 In file 131, 1,742 lists contain no training product and 161 contain ten. Even after the
 capacity penalty, 1,658 different training products rank first for multiple queries.
 Compared with file 110, the mean count stays fixed but 14,982 of the 19,858 lists
-change membership. In total 21,872 entries change, about 1.10 per query.
+change membership. Counting each new product once per query gives 21,872 replacements,
+about 1.10 per query. Reordering alone does not count.
 These are counts of predictions. We lack labels for estimating the true overlap rate.
 
 \textbf{Historical proxy and date analysis ($\dagger$).} Using an earlier ensemble that
@@ -367,20 +367,23 @@ Seed 42 fixes the split and the sampled pairs used by the date and vote classifi
 The archives contain exported vectors and ordered identifiers. The submission
 script checks their dimensions, norms and identifier order.
 
-\textbf{Inputs and execution.} Collect the four ZIP files listed in the README.
-Place the four course files in \texttt{data/}. Keep the v1.0 archive in the repository root.
-The directory \texttt{full20/verified\_exports/} holds three more archives. They contain
-E20 from v1.1, M from v1.2 and the RB export (\texttt{emb\_RB.zip}).
-Run \texttt{bash run\_pipeline.sh} from the root to regenerate the split and score file 131.
-The script extracts only F from v1.0, checks E20, M and RB, then runs the fixed configuration
-through \texttt{full20/eligible\_grid.py}. It reads neither the earlier score cache nor the fitted
-allocation coefficients. No B20 or D20 archive is needed.
+\textbf{Training.} For a fresh GPU run, prepare the private course input described in the README.
+Run \texttt{python kaggle/run.py} for M and \texttt{python kaggle/rb/run.py} for RB
+from the repository root in separate Kaggle sessions. Each script trains the encoder and
+exports the checkpoint with the highest validation recall. Retraining with mixed precision
+can change the vectors across devices.
+
+\textbf{Scoring.} Place the four course files in \texttt{data/} and keep the v1.0 archive in
+the repository root. Put E20 (v1.1), M (v1.2) and the original RB export
+(\texttt{emb\_RB.zip}, stored separately) in \texttt{full20/verified\_exports/}.
+Run \texttt{bash run\_pipeline.sh} from the root. This command regenerates the split and
+scores file 131 without retraining. It extracts only F from v1.0 and uses
+\texttt{full20/eligible\_grid.py} with fixed weights. It uses neither the earlier score cache
+nor the fitted allocation coefficients.
 
 \textbf{Verification.} A clean checkout reproduced the complete CSV from the four local ZIP files. The SHA-256 of \texttt{submissions/2022130213\_final.csv} is\\
 {\footnotesize\texttt{9b69be1a16d97b84f4ff4c310d1ba09500b26e2686e96b4ca3921b3e72d4f2de}}.
 The script checks all 19,858 query IDs in order and ten distinct catalog IDs per row.
-In the generated filename, M20 and F20 denote 20\% weights on M and F. Both models used
-18,000 labels. The separate M20 refit plays no role in file 131. The hash verifies scoring from the exports. Mixed-precision training can vary across hardware.
 The README gives separate commands for reproducing the E+F validation cases with the
 v1.0 E and F embeddings.
 

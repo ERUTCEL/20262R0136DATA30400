@@ -1,6 +1,4 @@
-"""DATA304: train an eligible MiniLM bi-encoder (sentence-transformers/msmarco-MiniLM-L12-cos-v5,
-MS MARCO only) with the arm-B recipe on the 18,000-product split, then export embeddings.
-"""
+"""Train msmarco-MiniLM-L12-cos-v5 on 18,000 course products and export M."""
 import glob, os, shutil, subprocess, sys, time, zipfile
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 

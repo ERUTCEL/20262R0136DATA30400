@@ -1,5 +1,4 @@
-"""DATA304 dense-retrieval baseline with an eligible checkpoint, no fine-tuning:
-sentence-transformers/msmarco-MiniLM-L12-cos-v5 (MS MARCO only). Cosine top-10 over the 50k catalog."""
+"""Rank the catalog by cosine with frozen msmarco-MiniLM-L12-cos-v5 embeddings."""
 import glob, os, shutil, subprocess, sys, zipfile, csv, json
 import numpy as np
 for zp in glob.glob("/kaggle/input/**/data304.zip", recursive=True):
