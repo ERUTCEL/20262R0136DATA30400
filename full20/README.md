@@ -1,8 +1,8 @@
-# File 110 · current result 0.86806
+# File 131 · current result 0.87350
 
 Use the [current README](../README.md) for reproduction and checkpoint eligibility.
 The material below is historical. B, C, D, B20, D20, their candidate lists and their
-fitted proxy coefficients are excluded from file 110. Do not run the old commands for submission.
+fitted proxy coefficients are excluded from file 131. Do not run the old commands for submission.
 
 # Full-data experiments 76–79
 

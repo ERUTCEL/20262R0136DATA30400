@@ -20,10 +20,10 @@
 
 \begin{abstract}
 For each set of five reviews we retrieve ten items from a catalog of 50,000.
-We combine a MiniLM retriever trained on MS MARCO and two RoBERTa retrievers, each
+We combine a MiniLM retriever trained on MS MARCO and three RoBERTa retrievers, each
 adapted to the course data. For products with labelled reviews we also compare review text,
 dates and helpful votes. A shared offset sets the mean number of training products per list
-to 2.80. Our selected run reaches public Recall@10 of \textbf{0.86806}, compared with
+to 2.80. Our selected run reaches public Recall@10 of \textbf{0.87350}, compared with
 0.1981 for BM25, 0.33789 for frozen dense retrieval and 0.3229 for reranked BM25.
 We excluded two earlier checkpoints after finding Amazon question--answer pairs in their
 training configurations. Their predictions and fitted ranking coefficients are excluded as well.
@@ -55,11 +55,11 @@ E20 uses all labels, which precludes a held-out estimate on this split.
   arr/.style={-{Latex[length=2mm]}, thick}]
 \node[box, fill=blue!6] (q) {5 reviews\\(first 50 words each,\\joined by `` | '')};
 \node[box, fill=blue!6, below=6mm of q] (p) {product metadata\\(title, store,\\features, description)};
-\node[box, fill=orange!10, right=8mm of q, yshift=-6.5mm, minimum width=30mm] (enc) {MiniLM M (18k)\\RoBERTa-large\\E20 (20k), F (18k)};
+\node[box, fill=orange!10, right=8mm of q, yshift=-6.5mm, minimum width=30mm] (enc) {MiniLM M (18k)\\RoBERTa-large\\E20 (20k), F (18k)\\RoBERTa-base RB (18k)};
 \node[box, right=8mm of enc, yshift=10mm, minimum width=36mm] (cos) {$\cos(q, m_i)$\\query vs.\ product text};
-\node[box, right=8mm of enc, minimum width=36mm] (is) {$-\frac{\alpha}{\beta}\log\sum_{q'}e^{\beta\cos(q', m_i)}$\\inverted softmax (test bank)};
+\node[box, right=8mm of enc, minimum width=36mm] (is) {$-0.025\log\sum_{q'}e^{20\cos(q', m_i)}$\\inverted softmax (test bank)};
 \node[box, right=8mm of enc, yshift=-10mm, minimum width=36mm] (mem) {$+0.5\cos(q, r_i)$\\review memory (train products)};
-\node[box, fill=green!8, right=6mm of is, minimum width=22mm] (ens) {weighted sum\\$0.3s_M+0.4s_{E20}$\\$+0.3s_F$};
+\node[box, fill=green!8, right=6mm of is, minimum width=22mm] (ens) {weighted sum\\$0.2s_M+0.4s_{E20}$\\$+0.2s_F+0.2s_{RB}$};
 \node[box, fill=yellow!12, right=5mm of ens, minimum width=26mm] (date) {top 50 training items\\date and vote model\\$\gamma=1$};
 \node[box, fill=yellow!12, below=4mm of date, minimum width=26mm] (cap) {capacity penalty\\+ common offset\\(2.80 mean slots)};
 \node[box, fill=green!15, right=5mm of date] (out) {top-10\\product IDs};
@@ -72,10 +72,10 @@ E20 uses all labels, which precludes a held-out estimate on this split.
 \node[draw, dashed, rounded corners, fit=(cos)(is)(mem), inner sep=3pt, label={[font=\scriptsize, yshift=-1mm]above:per model $m$, score $s_m$}] {};
 \end{tikzpicture}%
 }
-\caption{File 110. We combine scores from M, E20 and F. Initial date terms help select
+\caption{File 131 combines M, E20, F and RB. Initial date terms help select
 50 training items. The classifier replaces those terms before the capacity penalty and offset.
 The best 60 items outside the training set compete on catalog scores alone.}
-\Description{Three bi-encoders score catalog and training review matches. The selected
+\Description{Four bi-encoders score catalog and training review matches. The selected
 training items receive date and vote evidence, a capacity penalty and a common offset.}
 \label{fig:framework}
 \end{figure}
@@ -92,11 +92,17 @@ lists 123 sources and contains no entry named Amazon.
 \textbf{Ensemble.} M uses the \href{https://huggingface.co/sentence-transformers/msmarco-MiniLM-L12-cos-v5/blob/09660d808c6038205655b469ac62c39fe7288ed4/README.md}{\texttt{msmarco-MiniLM-L12-cos-v5} checkpoint}.
 Its card documents retrieval training on 500,000 MS MARCO pairs. The
 \href{https://github.com/UKPLab/sentence-transformers/blob/v2.2.2/docs/pretrained-models/msmarco-v5.md}{version history}
-identifies the cosine model as a v3 encoder with output normalisation.
+identifies the cosine model as a v3 encoder with output normalisation. The card does
+not specify the original language model revision.
 E20 starts from RoBERTa-large sentence embeddings and uses all labels. F continues E, a separate
-RoBERTa run on 18,000 products. We weight M, E20 and F by 0.30, 0.40 and 0.30 respectively
-(Figure~\ref{fig:framework}). The lighter encoder improves validation recall when combined
-with E, which motivated testing the combination with the full-data refit.
+RoBERTa run on 18,000 products.
+
+RB starts from \href{https://huggingface.co/FacebookAI/roberta-base/blob/e2da8e2f811d1448a5b465c236feacd80ffbac7b/README.md}{\texttt{FacebookAI/roberta-base}}.
+The model card documents masked language modelling on BookCorpus, English Wikipedia,
+CC-News, OpenWebText and Stories. We use mean pooling over token representations
+and train the encoder on the course matching task. RB gives us a comparison with an encoder
+that began with a language modelling objective. We assign 0.40 to E20 and 0.20 each to M,
+F and RB (Figure~\ref{fig:framework}).
 
 \textbf{Scoring the full catalog.} A bi-encoder embeds queries and products independently, so we can score
 all 50{,}000 products before selecting candidates. A cross-encoder must process each pair together.
@@ -178,7 +184,13 @@ hours, respectively. The E20 refit including export took about 3.1 hours.
 products for eight epochs, mining before epochs 1, 4 and 7. After the first attempt exhausted
 GPU memory, we used gradient-cache chunks of 32 with batch size 64. Validation Recall@10
 before inverted softmax reached 0.5485, 0.5860, 0.5975 and 0.5985 at epochs 2, 4, 6 and 8.
-We exported epoch 8, the highest scoring checkpoint. The T4 run took 93 minutes plus four minutes for export.
+We exported the best checkpoint at epoch 8. The T4 run took 93 minutes plus four minutes for export.
+
+\textbf{RoBERTa-base.} RB uses the same 18,000 products, batch size, chunk size and mining
+schedule as M. The eight-epoch T4 run took about 245 minutes. At epochs 2, 4, 6 and 8 the
+uncorrected validation scores were 0.5910, 0.6305, 0.6450 and 0.6435. The export therefore
+uses epoch 6. The two encoders reached their best scores at different epochs, so the number
+of completed epochs alone does not identify the weights used for inference.
 
 \textbf{Historical runs.} B used MiniLM-L6 for eight epochs. C used MPNet for two epochs and
 D continued for six. B20 and D20 used all 20,000 labels for eight epochs each. We retain
@@ -186,9 +198,9 @@ their scores as an audit trail and exclude all five runs from the selected syste
 
 \section{Experimental Results}\label{sec:results}
 \begin{table}[htbp]
-\caption{Recall@10. A dagger marks an excluded checkpoint or a downstream dependency.
-Those rows are historical measurements. A dash indicates that the corresponding evaluation
-is unavailable. IS denotes inverted softmax. Free means no offset. E20 includes the validation labels.}
+\caption{Recall@10 on the validation split and public leaderboard. IS denotes inverted
+softmax and free denotes no offset. Counts are means per top ten. A dash indicates an
+unavailable score. The E20 and M20 refits include the validation labels.}
 \label{tab:results}
 \centering
 \small
@@ -200,27 +212,14 @@ File & Method & Validation & Public \\
 3 & BM25 top 50 + MS MARCO cross-encoder & 0.2895 & 0.3229 \\
 93 & M0, MS MARCO MiniLM-L12, frozen cosine & 0.3180 & 0.33789 \\
 \midrule
-2$^\dagger$ & Off-the-shelf all-MiniLM-L6-v2 & 0.3440 & 0.3569 \\
-4$^\dagger$ & Dense top 30 + cross-encoder & 0.3770 & 0.3951 \\
-7$^\dagger$ & First tuned MiniLM retriever & 0.5730 & 0.5776 \\
-9$^\dagger$ & Tuned dense candidates + rank fusion & 0.6355 & 0.65132 \\
-10$^\dagger$ & B with IS & 0.6470 & 0.66905 \\
-11$^\dagger$ & B with IS and review memory & -- & 0.71396 \\
-18$^\dagger$ & C with IS & 0.6905 & 0.7114 \\
---$^\dagger$ & B + D + E + F, IS and test memory & 0.7535 & 0.80471 \\
-69$^\dagger$ & Same four with dates and capacity & -- & 0.84640 \\
-76$^\dagger$ & B20 + D20 + E + F with dates and capacity & -- & 0.84590 \\
-78$^\dagger$ & Same four, 75\% date and vote blend & -- & 0.86554 \\
-81$^\dagger$ & B20 + D20 + E20 + F, 75\% blend & -- & 0.86735 \\
-85$^\dagger$ & Fitted allocation, mean 3.98 & -- & 0.87108 \\
-88$^\dagger$ & Fitted allocation, mean 3.20 & -- & 0.87742 \\
-\midrule
 E & RoBERTa, cosine / IS & 0.7070 / 0.7090 & -- \\
 F & RoBERTa continuation with IS & 0.7065 & -- \\
 E+F & Equal weights, cosine / IS & 0.7030 / 0.7080 & -- \\
 M & MS MARCO MiniLM after tuning, IS & 0.6130 & -- \\
 M+E & 0.3 / 0.7, IS & 0.7290 & -- \\
 M+E+F & 0.3 / 0.4 / 0.3, IS & 0.7255 & -- \\
+RB & RoBERTa-base, epoch 6, IS & 0.6595 & -- \\
+M+E+F+RB & 0.1 / 0.2 / 0.3 / 0.4, IS & 0.7415 & -- \\
 \midrule
 112 & M alone, $\gamma=0.75$, mean 3.20 & -- & 0.78316 \\
 113 & E20 alone, same settings & -- & 0.84953 \\
@@ -234,14 +233,20 @@ M+E+F & 0.3 / 0.4 / 0.3, IS & 0.7255 & -- \\
 98 & Same weights, $\gamma=1$, free & -- & 0.85124 \\
 101 & Same weights, $\gamma=1$, 2.80 & -- & 0.86695 \\
 100 & Same weights, $\gamma=1$, 2.60 & -- & 0.86735 \\
-109 & M / E20 / F at 0.3 / 0.4 / 0.3, $\gamma=1$, 2.60 & -- & 0.86745 \\
-111 & Same weights, $\gamma=1$, 3.00 & -- & 0.86755 \\
-\textbf{110} & \textbf{Final, M / E20 / F at 0.3 / 0.4 / 0.3, $\gamma=1$, 2.80} & -- & \textbf{0.86806} \\
+110 & M / E20 / F at 0.3 / 0.4 / 0.3, $\gamma=1$, 2.80 & -- & 0.86806 \\
+119 & M / E20 / F at 0.3 / 0.5 / 0.2, $\gamma=1$, 2.60 & -- & 0.86836 \\
+127 & M20 / E20 / F at 0.3 / 0.5 / 0.2, $\gamma=1$, 2.80 & -- & 0.86836 \\
+\midrule
+129 & M / E20 / F / RB at 0.2 / 0.4 / 0.2 / 0.2, $\gamma=1$, 2.40 & -- & 0.87219 \\
+130 & Same four, 2.60 & -- & 0.87340 \\
+\textbf{131} & \textbf{Final, M / E20 / F / RB at 0.2 / 0.4 / 0.2 / 0.2, $\gamma=1$, 2.80} & -- & \textbf{0.87350} \\
+132 & Same four, 3.00 & -- & 0.87279 \\
+139 & M / E20 / F / RB at 0.1 / 0.2 / 0.3 / 0.4, $\gamma=1$, 2.80 & -- & 0.86675 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:results} separates the selected pipeline from historical experiments.\par
+Table~\ref{tab:results} compares the retrievers and ranking choices. Table~\ref{tab:excluded} lists earlier results that depend on excluded checkpoints.\par
 \textbf{(1) Baselines.} Reranking 50 BM25 candidates with
 \href{https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2}{\texttt{cross-encoder/ms-marco-MiniLM-L-6-v2}}
 and pointwise binary cross-entropy improves public Recall@10 by 0.1248. The initial candidate
@@ -250,10 +255,11 @@ list limits its reach. M0 compares all 50,000 products by cosine without course 
 \textbf{(2) Validation.} Inverted softmax raises the E+F score from 0.7030 to 0.7080.
 Adding M to E at weights 0.3 and 0.7 raises recall from 0.7090 to 0.7290, or 40 extra
 hits among 2,000 queries. The validation bank includes validation and unlabelled test queries.
-Memory is omitted. The best validation mixture uses E, while the selected test run uses E20.
+We omit memory. The best four-encoder validation mixture scores 0.7415, a further
+25 hits. This comparison uses E because E20 has already seen all validation labels.
 
 \textbf{(3) Individual models.} Files 112--114 share postprocessing with file 90.
-The two RoBERTa models together beat the stronger individual model by 0.00473.
+The two RoBERTa-large models together beat the stronger individual model by 0.00473.
 M scores lower alone. File 97 changes the mixture to include M while holding the blend
 and target count fixed. The increase over file 90 is 0.00886. E20 and F also change weights,
 so this comparison measures the change in the whole mixture.
@@ -266,11 +272,14 @@ another 0.00081. At full strength, initial dates still determine which candidate
 on average. File 101 lowers the mean to 2.80 and improves public recall by 0.01571.
 With the same weights, file 100 reaches 0.86735 at 2.60. A useful target depends on the mixture.
 
-\textbf{(6) Final choice.} At 2.80 slots, moving 0.20 weight from F to E20 raises 0.86695
-to 0.86806. The adjacent counts in files 109 and 111 score within 0.00061 of file 110.
-These small differences may change on private queries. The 0.01380 gain over file 90
-combines changes to encoders, weights, date evidence and the offset.
-File 88 scored higher with excluded checkpoints and is retained only for disclosure.
+\textbf{(6) Final choice.} File 119 reaches 0.86836 with three encoders. An eight-epoch
+refit of M on all 20,000 labels (M20) matches this result at a different offset in file 127.
+We kept the 18,000-product M. Relative to file 110, file 131 transfers 0.10 weight from
+each of M and F to RB while holding E20, $\gamma$ and the mean count fixed.
+Public Recall@10 increases by 0.00544. Relative to file 119 the gain is 0.00514 and the
+target count changes as well. Among files 129--132 the peak at 2.80 exceeds 2.60 by
+only 0.00010. We have little evidence that these two settings will differ on private queries.
+File 88 used excluded checkpoints and appears in Table~\ref{tab:excluded} for disclosure.
 
 \section{Where the Points Are Lost}\label{sec:loss}
 \textbf{Retrieval errors.} Under E+F with IS, the correct product ranks first for 762 queries
@@ -280,8 +289,10 @@ the first 50 would miss 188 targets. Its upper bound on this split is 0.9060.
 
 \textbf{Memory errors.} A training item can crowd out a correct outside product. The common
 shift reduces this risk but also removes some training products that could be correct.
-In the RoBERTa comparison (file 90), 1,212 lists contain no training item and 217 contain ten. Even after the
-capacity adjustment, 1,869 distinct training products rank first for multiple queries.
+In file 131, 1,742 lists contain no training product and 161 contain ten. Even after the
+capacity penalty, 1,658 different training products rank first for multiple queries.
+Compared with file 110, the mean count stays fixed but 14,982 of the 19,858 lists
+change membership. In total 21,872 entries change, about 1.10 per query.
 These are counts of predictions. We lack labels for estimating the true overlap rate.
 
 \textbf{Historical proxy and date analysis ($\dagger$).} Using an earlier ensemble that
@@ -292,6 +303,13 @@ The historical gain describes that proxy only. The current date and vote classif
 uses fresh splits of labelled reviews and has no encoder scores as features.
 
 \section{When Validation Misleads}\label{sec:val}
+\textbf{Transferring the validation weights.} The strongest validation weights assign 0.40
+to RB and 0.20 to E. Substituting the full-data E20 at the same weight gives 0.86675 in
+file 139. Exchanging those two weights and increasing M from 0.10 to 0.20 at the expense
+of F gives 0.87350 in file 131 at the same mean count. This comparison changes the
+training coverage of the E arm between validation and test. It also introduces memory
+at test time. Either change could affect the ordering of mixtures.
+
 \textbf{Removing training products ($\dagger$).} With an excluded MiniLM retriever this
 raised held-out recall from 0.5730 to 0.6545 because the split guarantees that all training
 items are distractors. The public result fell from 0.5776 to 0.3184. Training products remain
@@ -349,19 +367,50 @@ Seed 42 fixes the split and the sampled pairs used by the date and vote classifi
 The release archives contain exported vectors and ordered identifiers. The submission
 script checks their dimensions, norms and identifier order.
 
-\textbf{Inputs and execution.} Follow the links in the README to download the three ZIP files.
+\textbf{Inputs and execution.} Follow the links in the README to download the four ZIP files.
 Place the four course files in \texttt{data/}. Keep the v1.0 archive in the repository root.
-Store E20 from v1.1 and M from v1.2 in the directory named \texttt{full20/verified\_exports/}.
-Run \texttt{bash run\_pipeline.sh} from the root to regenerate the split and score file 110.
-The script extracts only F from v1.0, checks E20 and M, then runs the fixed configuration
+The directory \texttt{full20/verified\_exports/} holds three more archives. They contain
+E20 from v1.1, M from v1.2 and RB from v1.3.
+Run \texttt{bash run\_pipeline.sh} from the root to regenerate the split and score file 131.
+The script extracts only F from v1.0, checks E20, M and RB, then runs the fixed configuration
 through \texttt{full20/eligible\_grid.py}. It reads neither the earlier score cache nor the fitted
 allocation coefficients. No B20 or D20 archive is needed.
 
-\textbf{Verification.} A clean checkout reproduced the complete CSV from the three releases. The SHA-256 of \texttt{submissions/2022130213\_final.csv} is\\
-{\footnotesize\texttt{c4635db990b1d25c03552e6162b9fa52c33b02693166462a2f47547aaac29a4a}}.
+\textbf{Verification.} A clean checkout reproduced the complete CSV from the four releases. The SHA-256 of \texttt{submissions/2022130213\_final.csv} is\\
+{\footnotesize\texttt{9b69be1a16d97b84f4ff4c310d1ba09500b26e2686e96b4ca3921b3e72d4f2de}}.
 The script checks all 19,858 query IDs in order and ten distinct catalog IDs per row.
-This verifies scoring from exports. Mixed-precision training can vary across hardware.
+In the generated filename, M20 means a 20\% weight on M. The M20 refit is a separate
+experiment and is absent from file 131. The hash verifies scoring from the exports. Mixed-precision training can vary across hardware.
 The README gives separate commands for reproducing the E+F validation cases with the
 v1.0 E and F embeddings.
+
+\begin{table}[htbp]
+\centering
+\caption{Historical measurements excluded from the final system. Each dagger indicates
+a model trained on Amazon QA pairs or a dependency on its candidates or predictions.
+The full-data refits include the validation labels.}
+\label{tab:excluded}
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+File & Method & Validation & Public \\
+\midrule
+2$^\dagger$ & Off-the-shelf all-MiniLM-L6-v2 & 0.3440 & 0.3569 \\
+4$^\dagger$ & Dense top 30 + cross-encoder & 0.3770 & 0.3951 \\
+7$^\dagger$ & First tuned MiniLM retriever & 0.5730 & 0.5776 \\
+9$^\dagger$ & Tuned dense candidates + rank fusion & 0.6355 & 0.65132 \\
+10$^\dagger$ & B with IS & 0.6470 & 0.66905 \\
+11$^\dagger$ & B with IS and review memory & -- & 0.71396 \\
+18$^\dagger$ & C with IS & 0.6905 & 0.7114 \\
+--$^\dagger$ & B + D + E + F, IS and test memory & 0.7535 & 0.80471 \\
+69$^\dagger$ & Same four with dates and capacity & -- & 0.84640 \\
+76$^\dagger$ & B20 + D20 + E + F with dates and capacity & -- & 0.84590 \\
+78$^\dagger$ & Same four, 75\% date and vote blend & -- & 0.86554 \\
+81$^\dagger$ & B20 + D20 + E20 + F, 75\% blend & -- & 0.86735 \\
+85$^\dagger$ & Fitted allocation, mean 3.98 & -- & 0.87108 \\
+88$^\dagger$ & Fitted allocation, mean 3.20 & -- & 0.87742 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \end{document}

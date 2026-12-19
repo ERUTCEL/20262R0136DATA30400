@@ -1,6 +1,6 @@
 # Report Notes
 
-## Selected results · 2026-12-18 KST
+## Selected results · 2026-12-19 KST
 
 | Run | Method | Validation | Public Recall@10 |
 |---|---|---:|---:|
@@ -37,9 +37,47 @@
 | 112 | M 1.0, γ 0.75, 3.20 slots | — | 0.78316 |
 | 113 | E20 1.0, γ 0.75, 3.20 slots | — | 0.84953 |
 | 114 | F 1.0, γ 0.75, 3.20 slots | — | 0.84540 |
-| **Final** | **File 110 predictions as `2022130213_final.csv`** | — | **0.86806** |
+| RB | RoBERTa-base with IS | 0.6595 | — |
+| M + E + F + RB | 0.1 / 0.2 / 0.3 / 0.4, IS | 0.7415 | — |
+| 115 | M 0.3 / E20 0.4 / F 0.3, γ 1.00, 2.20 slots | — | 0.86574 |
+| 116 | M 0.3 / E20 0.4 / F 0.3, γ 1.00, 2.40 slots | — | 0.86725 |
+| 117 | M 0.3 / E20 0.7, γ 1.00, 2.60 slots | — | 0.86604 |
+| 118 | M 0.3 / E20 0.7, γ 1.00, 2.80 slots | — | 0.86544 |
+| 119 | M 0.3 / E20 0.5 / F 0.2, γ 1.00, 2.60 slots | — | 0.86836 |
+| 120 | M 0.3 / E20 0.5 / F 0.2, γ 1.00, 2.80 slots | — | 0.86796 |
+| 121 | M 0.4 / E20 0.3 / F 0.3, γ 1.00, 2.60 slots | — | 0.86695 |
+| 122 | M 0.4 / E20 0.3 / F 0.3, γ 1.00, 2.80 slots | — | 0.86614 |
+| 123 | M 0.2 / E20 0.5 / F 0.3, γ 1.00, 2.60 slots | — | 0.86745 |
+| 124 | M 0.2 / E20 0.5 / F 0.3, γ 1.00, 2.80 slots | — | 0.86594 |
+| 125 | M20 0.3 / E20 0.5 / F 0.2, γ 1.00, 2.40 slots | — | 0.86715 |
+| 126 | M20 0.3 / E20 0.5 / F 0.2, γ 1.00, 2.60 slots | — | 0.86766 |
+| 127 | M20 0.3 / E20 0.5 / F 0.2, γ 1.00, 2.80 slots | — | 0.86836 |
+| 128 | M20 0.3 / E20 0.5 / F 0.2, γ 1.00, 3.00 slots | — | 0.86735 |
+| 129 | M 0.2 / E20 0.4 / F 0.2 / RB 0.2, γ 1.00, 2.40 slots | — | 0.87219 |
+| 130 | M 0.2 / E20 0.4 / F 0.2 / RB 0.2, γ 1.00, 2.60 slots | — | 0.87340 |
+| 131 | M 0.2 / E20 0.4 / F 0.2 / RB 0.2, γ 1.00, 2.80 slots | — | 0.87350 |
+| 132 | M 0.2 / E20 0.4 / F 0.2 / RB 0.2, γ 1.00, 3.00 slots | — | 0.87279 |
+| 133 | M 0.3 / E20 0.4 / F 0.1 / RB 0.2, γ 1.00, 2.40 slots | — | 0.87168 |
+| 134 | M 0.3 / E20 0.4 / F 0.1 / RB 0.2, γ 1.00, 2.60 slots | — | 0.87118 |
+| 135 | M 0.3 / E20 0.4 / F 0.1 / RB 0.2, γ 1.00, 2.80 slots | — | 0.87148 |
+| 136 | M 0.3 / E20 0.4 / F 0.1 / RB 0.2, γ 1.00, 3.00 slots | — | 0.87058 |
+| 137 | M 0.1 / E20 0.2 / F 0.3 / RB 0.4, γ 1.00, 2.40 slots | — | 0.86594 |
+| 138 | M 0.1 / E20 0.2 / F 0.3 / RB 0.4, γ 1.00, 2.60 slots | — | 0.86685 |
+| 139 | M 0.1 / E20 0.2 / F 0.3 / RB 0.4, γ 1.00, 2.80 slots | — | 0.86675 |
+| 140 | M 0.1 / E20 0.2 / F 0.3 / RB 0.4, γ 1.00, 3.00 slots | — | 0.86735 |
+| 141 | M 0.2 / E20 0.1 / F 0.4 / RB 0.3, γ 1.00, 2.40 slots | — | 0.86866 |
+| 142 | M 0.2 / E20 0.1 / F 0.4 / RB 0.3, γ 1.00, 2.60 slots | — | 0.86917 |
+| 143 | M 0.2 / E20 0.1 / F 0.4 / RB 0.3, γ 1.00, 2.80 slots | — | 0.86937 |
+| 144 | M 0.2 / E20 0.1 / F 0.4 / RB 0.3, γ 1.00, 3.00 slots | — | 0.86907 |
+| 145 | M 0.1 / E20 0.4 / F 0.2 / RB 0.3, γ 1.00, 2.60 slots | — | 0.86967 |
+| 146 | M 0.1 / E20 0.4 / F 0.2 / RB 0.3, γ 1.00, 2.80 slots | — | 0.87037 |
+| 147 | M 0.2 / E20 0.4 / F 0.1 / RB 0.3, γ 1.00, 2.60 slots | — | 0.87078 |
+| 148 | M 0.2 / E20 0.4 / F 0.1 / RB 0.3, γ 1.00, 2.80 slots | — | 0.87078 |
+| 149 | M 0.2 / E20 0.5 / F 0.1 / RB 0.2, γ 1.00, 2.60 slots | — | 0.87178 |
+| 150 | M 0.2 / E20 0.5 / F 0.1 / RB 0.2, γ 1.00, 2.80 slots | — | 0.87128 |
+| **Final** | **File 131 predictions as `2022130213_final.csv`** | — | **0.87350** |
 
-The final row identifies the same predictions as file 110. The [file 94–114 manifest](full20/submissions_94_114.json) records each delivered hash and score. E20 includes the 2,000 validation products.
+The final row identifies the same predictions as file 131. The manifests for [94–114](full20/submissions_94_114.json) and [115–150](full20/submissions_115_150.json) record each delivered hash and score. E20 includes the 2,000 validation products.
 Scores are public leaderboard measurements. A private score is unavailable.
 
 | Output | SHA-256 |
@@ -49,6 +87,8 @@ Scores are public leaderboard measurements. A private score is unavailable.
 | 92 | `c18245b23eeb60c2fd9aaf77b4de5bf1a5136bd24d4b3182c981467ba973b68b` |
 | M0 | `be16173a50cb2aabe8955b55540c778ea556b7a86b784d34743efc5da5469f56` |
 | 110 | `c4635db990b1d25c03552e6162b9fa52c33b02693166462a2f47547aaac29a4a` |
+| 119 | `f450c55ffce81379b1d5b7b01b897a233ae06ee8b202500f4e29c3c376bf63b7` |
+| 131 | `9b69be1a16d97b84f4ff4c310d1ba09500b26e2686e96b4ca3921b3e72d4f2de` |
 
 ## Pretrained models
 
@@ -61,6 +101,7 @@ The training scripts use sampling weights. The checkpoint revision and objective
 |---|---|---|
 | `sentence-transformers/all-MiniLM-L6-v2` | [data_config.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/train_script.py) | † Excluded. Dense baseline 2, candidates for 4, B and B20 |
 | `sentence-transformers/all-mpnet-base-v2` | [data_config.json](https://huggingface.co/sentence-transformers/all-mpnet-base-v2/blob/e8c3b32edf5434bc2275fc9bab85f82640a19130/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-mpnet-base-v2/blob/e8c3b32edf5434bc2275fc9bab85f82640a19130/train_script.py) | † Excluded. C, D and D20 |
+| [`FacebookAI/roberta-base`](https://huggingface.co/FacebookAI/roberta-base/blob/e2da8e2f811d1448a5b465c236feacd80ffbac7b/README.md) | Masked language modelling on BookCorpus, English Wikipedia, CC-News, OpenWebText and Stories | RB, mean pooling and course fine-tuning. No Amazon QA or retrieval objective is listed. |
 | `sentence-transformers/all-roberta-large-v1` | [data_config.json](https://huggingface.co/sentence-transformers/all-roberta-large-v1/blob/cf74d8acd4f198de950bf004b262e6accfed5d2c/data_config.json) and [train_script.py](https://huggingface.co/sentence-transformers/all-roberta-large-v1/blob/cf74d8acd4f198de950bf004b262e6accfed5d2c/train_script.py) | No Amazon source listed in the configuration. E, F and E20 |
 | sentence-transformers/[msmarco-MiniLM-L12-cos-v5](https://huggingface.co/sentence-transformers/msmarco-MiniLM-L12-cos-v5/blob/09660d808c6038205655b469ac62c39fe7288ed4/README.md) | The card documents MS MARCO training. The [configuration](https://huggingface.co/sentence-transformers/msmarco-MiniLM-L12-cos-v5/blob/09660d808c6038205655b469ac62c39fe7288ed4/config.json) points to the MS MARCO v3 encoder. | M0 frozen baseline and final arm M |
 | [cross-encoder/ms-marco-MiniLM-L-6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) | MS MARCO | File 3 uses BM25 candidates |
@@ -80,7 +121,35 @@ The v5 card does not name an initial language-model revision. We rely on the doc
 training and make no claim of individual TA approval. The [RoBERTa card](https://huggingface.co/sentence-transformers/all-roberta-large-v1)
 points to a weighted mixture. Its 123 configuration entries have no Amazon-named dataset.
 
-## File 110 review · 2026-12-18 KST
+## File 131 review · 2026-12-19 KST
+
+The selected file uses M 0.20, E20 0.40, F 0.20 and RB 0.20. The reranking coefficient γ is 1.0.
+The target is 2.80 training products per top ten, with 50 training and 60 other candidates.
+The SHA-256 of the student file identifies the exact version. Earlier student files have the same name.
+
+RB used the course split, eight epochs, batch 64, chunk 32, review weight 1.0 and negative mining at
+zero-based epochs 0, 3 and 6. Training took about 245 minutes on a T4. Recall@10 before inverted softmax
+at epochs 2, 4, 6 and 8 was 0.5910, 0.6305, 0.6450 and 0.6435. The best saved checkpoint was epoch 6.
+With inverted softmax, RB alone achieved 0.6595 on the 2,000 validation queries without memory.
+
+The best validation weights for M/E/F/RB were 0.1/0.2/0.3/0.4 at 0.7415. E20 includes all labels
+so it cannot replace E in this validation comparison. With E20 and an offset target of 2.80,
+these weights reached 0.86675 on the public leaderboard (139).
+
+File 119 reached 0.86836 with M/E20/F at 0.3/0.5/0.2 and a mean of 2.60. Files 125–128 tested M20,
+a separate eight-epoch refit of M on all 20,000 labelled products. Its best score was also 0.86836
+(file 127, mean 2.80). The selected pipeline uses M trained on 18,000 products. In the generated
+name `M20_E2040_F20_RB20_g100_s280`, `M20` means 20% weight on `emb_M`. The refit would use
+the distinct key `emb_M20` and is excluded from the final run.
+
+Compared with 110, file 131 moves 0.10 weight each from M and F to RB, adding 0.00544
+at fixed E20 weight, γ and mean count. Against 119 the gain is 0.00514 with multiple changes.
+The gap between 131 and 130 is 0.00010. Public selection may overstate private performance.
+File 131 has 1,742 lists with no training product, 161 with ten and 1,658 distinct training items
+at rank one for multiple queries. Relative to 110, 14,982 lists change membership and 21,872
+items are replaced. These counts concern predictions only.
+
+## Earlier file 110 review · 2026-12-18 KST
 
 M ran for 93 minutes on a T4 plus about four minutes for export. After an initial out-of-memory
 error at chunk 0, the run used chunk 32. At epochs 2, 4, 6 and 8, validation Recall@10 before
@@ -97,7 +166,7 @@ E+F on the 2,000 validation queries achieved 0.7080 with IS and no memory. TR005
 TR04729, TR11302 and TR00413 ranked 1, 1, 10, 7 and 373. These ranks exclude E20.
 The earlier proxy, date and Sinkhorn analyses involving B or D are historical only.
 
-The [file 94–114 manifest](full20/submissions_94_114.json) records filenames, weights, realised counts, public scores and SHA-256 values.
+The manifests for [94–114](full20/submissions_94_114.json) and [115–150](full20/submissions_115_150.json) record filenames, weights, realised counts, public scores and SHA-256 values.
 
 The earlier training and submission records below are retained for disclosure.
 Any earlier best, final or reproduction instruction refers to its dated experiment.
