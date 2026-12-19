@@ -17,28 +17,27 @@ It regenerates the split with seed 42 and loads no saved prediction cache. Start
 1. Put `catalog.json`, `train_gold.json`, `test_queries.json` and `category_taxonomy.txt` in `data/`.
 2. Install Python 3.10 and the scoring dependencies below. Our CPU environment used Python 3.10.5
    on Windows with Git Bash. Set `PYTHON` if your Python interpreter has a different name.
-3. Download the three linked archives with repository access. The **fourth required ZIP**, `emb_RB.zip`,
-   is a separate local export. It is not included in the repository or its releases. Exact CPU reproduction
-   requires the original file. The [RB training script](kaggle/rb/run.py) generates a new export if needed,
-   but retraining can change the vectors and the checksum. Leave all four ZIPs intact.
+3. Download the four linked release archives. The [RB training script](kaggle/rb/run.py) can generate a new
+   RB export, but retraining can change the vectors and the checksum, so use the released `emb_RB.zip`.
+   Leave all four ZIPs intact.
 
 | Release | Place in the checkout | SHA-256 |
 |---|---|---|
 | [v1.0](https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.0/release_embeddings.zip) | `release_embeddings.zip` | `b19f800c35433d8e6d91f66470cc289b03994200c8c00a72f580d89e5a3b479b` |
 | [v1.1](https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.1/full20_E20.zip) | `full20/verified_exports/full20_E20.zip` | `f51446a79f58d815ea2af8ed3f378d5a27425977f4a4b2799509f24e9837e3b3` |
 | [v1.2](https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.2/emb_M.zip) | `full20/verified_exports/emb_M.zip` | `c4461b94940538cce42dd33f8cc6b16a0d6e6306cee0bb9e5947e1c3aa69a074` |
-| Local RB export | `full20/verified_exports/emb_RB.zip` | `eff31f5a1f442478bb1cb083118982be593270342530a2cf538bf7f5836b8bd0` |
+| [v1.3](https://github.com/ERUTCEL/20262R0136DATA30400/releases/download/v1.3/emb_RB.zip) | `full20/verified_exports/emb_RB.zip` | `eff31f5a1f442478bb1cb083118982be593270342530a2cf538bf7f5836b8bd0` |
 
 ```bash
 python -m pip install numpy==2.2.6 scipy==1.15.3 scikit-learn==1.7.2 torch
 gh release download v1.0 -p release_embeddings.zip
 gh release download v1.1 -p full20_E20.zip -D full20/verified_exports
 gh release download v1.2 -p emb_M.zip -D full20/verified_exports
-# Place the original emb_RB.zip in full20/verified_exports/ before running the next command.
+gh release download v1.3 -p emb_RB.zip -D full20/verified_exports
 bash run_pipeline.sh
 ```
 
-The runner verifies the archives and extracts only F from the combined v1.0 ZIP, M from v1.2 and RB from the local export.
+The runner verifies the archives and extracts only F from the combined v1.0 ZIP, M from v1.2 and RB from v1.3.
 It reads E20 from v1.1 directly. Do not download the B20 or D20 archives for this run.
 The scorer checks training, validation, test and catalog ID order, dimensions and vector norms.
 It recomputes every shortlist. It checks all 19,858 query IDs, ten distinct valid item IDs per query

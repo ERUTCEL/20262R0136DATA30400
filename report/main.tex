@@ -374,14 +374,14 @@ exports the checkpoint with the highest validation recall. Retraining with mixed
 can change the vectors across devices.
 
 \textbf{Scoring.} Place the four course files in \texttt{data/} and keep the v1.0 archive in
-the repository root. Put E20 (v1.1), M (v1.2) and the original RB export
-(\texttt{emb\_RB.zip}, stored separately) in \texttt{full20/verified\_exports/}.
+the repository root. Put E20 (v1.1), M (v1.2) and RB (v1.3,
+\texttt{emb\_RB.zip}) in \texttt{full20/verified\_exports/}.
 Run \texttt{bash run\_pipeline.sh} from the root. This command regenerates the split and
 scores file 131 without retraining. It extracts only F from v1.0 and uses
 \texttt{full20/eligible\_grid.py} with fixed weights. It uses neither the earlier score cache
 nor the fitted allocation coefficients.
 
-\textbf{Verification.} A clean checkout reproduced the complete CSV from the four local ZIP files. The SHA-256 of \texttt{submissions/2022130213\_final.csv} is\\
+\textbf{Verification.} A clean checkout reproduced the complete CSV from the four release ZIP files. The SHA-256 of \texttt{submissions/2022130213\_final.csv} is\\
 {\footnotesize\texttt{9b69be1a16d97b84f4ff4c310d1ba09500b26e2686e96b4ca3921b3e72d4f2de}}.
 The script checks all 19,858 query IDs in order and ten distinct catalog IDs per row.
 The README gives separate commands for reproducing the E+F validation cases with the
