@@ -362,25 +362,25 @@ makes no external LLM calls.
 
 \section{Reproducibility}
 \textbf{Environment.} The CPU run used Python 3.10.5, NumPy 2.2.6, SciPy 1.15.3 and
-scikit-learn 1.7.2. The private repository lists the release URLs and SHA-256 values.
+scikit-learn 1.7.2. The README lists the four input archives and their SHA-256 values.
 Seed 42 fixes the split and the sampled pairs used by the date and vote classifier.
-The release archives contain exported vectors and ordered identifiers. The submission
+The archives contain exported vectors and ordered identifiers. The submission
 script checks their dimensions, norms and identifier order.
 
-\textbf{Inputs and execution.} Follow the links in the README to download the four ZIP files.
+\textbf{Inputs and execution.} Collect the four ZIP files listed in the README.
 Place the four course files in \texttt{data/}. Keep the v1.0 archive in the repository root.
 The directory \texttt{full20/verified\_exports/} holds three more archives. They contain
-E20 from v1.1, M from v1.2 and RB from v1.3.
+E20 from v1.1, M from v1.2 and the RB export (\texttt{emb\_RB.zip}).
 Run \texttt{bash run\_pipeline.sh} from the root to regenerate the split and score file 131.
 The script extracts only F from v1.0, checks E20, M and RB, then runs the fixed configuration
 through \texttt{full20/eligible\_grid.py}. It reads neither the earlier score cache nor the fitted
 allocation coefficients. No B20 or D20 archive is needed.
 
-\textbf{Verification.} A clean checkout reproduced the complete CSV from the four releases. The SHA-256 of \texttt{submissions/2022130213\_final.csv} is\\
+\textbf{Verification.} A clean checkout reproduced the complete CSV from the four local ZIP files. The SHA-256 of \texttt{submissions/2022130213\_final.csv} is\\
 {\footnotesize\texttt{9b69be1a16d97b84f4ff4c310d1ba09500b26e2686e96b4ca3921b3e72d4f2de}}.
 The script checks all 19,858 query IDs in order and ten distinct catalog IDs per row.
-In the generated filename, M20 means a 20\% weight on M. The M20 refit is a separate
-experiment and is absent from file 131. The hash verifies scoring from the exports. Mixed-precision training can vary across hardware.
+In the generated filename, M20 and F20 denote 20\% weights on M and F. Both models used
+18,000 labels. The separate M20 refit plays no role in file 131. The hash verifies scoring from the exports. Mixed-precision training can vary across hardware.
 The README gives separate commands for reproducing the E+F validation cases with the
 v1.0 E and F embeddings.
 
